@@ -8,7 +8,7 @@ all: build
 build: $(BUILD_DIR)/diep-io.nwa
 
 CFLAGS = -std=c11 -Os -Wall -Wextra -Iinclude
-CFLAGS += $(shell $(NWLINK) eadk-cflags)
+CFLAGS += $(shell $(NWLINK) eadk-cflags-device)
 CFLAGS += -ffunction-sections -fdata-sections -flto -fwhole-program -fvisibility=internal
 LDFLAGS = -Wl,--relocatable -nostartfiles --specs=nano.specs
 LDFLAGS += -Wl,-e,main -Wl,-u,eadk_app_name -Wl,-u,eadk_app_icon -Wl,-u,eadk_api_level
