@@ -1,44 +1,45 @@
 # Diep.io — NumWorks N0120
 
-Portage indépendant en C natif avec EADK, destiné à la NumWorks N0120 (écran 320×240, Epsilon 26.4.x).
+Portage indépendant en C natif avec EADK, ciblant l'écran 320×240 de la NumWorks N0120 et Epsilon 26.4.x.
 
-## Projet Aelyx
+## Version actuelle
 
-Le point d'entrée est src/main.c. Le projet utilise directement l'API C eadk.h et contient une icône dans src/icon.png. Le ZIP doit conserver cette structure :
+Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des tableaux de taille fixe : aucune allocation dynamique pendant la partie. Le rendu est réalisé directement avec l'API EADK.
 
-    project/
-    ├── src/
-    │   ├── main.c
-    │   └── icon.png
-    └── Makefile
+### Fonctionnalités implémentées
 
-Le Makefile produit target/diep-io.nwa avec ARM GNU et nwlink. Aelyx doit fournir les en-têtes EADK et la toolchain compatibles ; la compilation via Aelyx reste à valider.
-
-## Fonctionnalités présentes dans cette version
-
-- Arène 1200×1200 avec caméra de suivi et grille.
-- Menu de sélection de mode : FFA, 2 Teams, 4 Teams, Domination, Maze et Sandbox.
-- 12 bots avec profils de déplacement distincts, tirs, équipes et réapparition.
-- Polygones destructibles : carrés, triangles, pentagones, polygones verts et Alpha Pentagon.
-- XP, progression jusqu'au niveau 45, points de statistiques et écran de choix de classe aux niveaux 15, 30 et 45.
+- Arène 1800×1800 avec caméra centrée sur le tank et grille.
+- Six modes sélectionnables : FFA, 2 Teams, 4 Teams, Domination, Maze et Sandbox.
+- Tank contrôlable, inertie de déplacement, tir automatique activable et tir manuel.
+- Neuf classes : Tank, Twin, Sniper, Machine Gun, Flank Guard, Triple Shot, Destroyer, Overseer et Octo Tank.
+- Évolutions proposées aux niveaux 15, 30 et 45.
 - Huit statistiques améliorables avec les touches 1 à 8.
-- Classes de base et spécialisations provisoires : Twin, Sniper, Machine Gun, Triple Shot, Destroyer, Overseer et Trapper.
-- HUD, barre de vie/XP, mini-carte, panneau de statistiques, classement indicatif, pause et réapparition.
+- Projectiles avec vitesse, dégâts, durée de vie et pénétration.
+- Dix bots avec profils de déplacement, tirs, niveaux et réapparition.
+- Carrés, triangles, pentagones et Alpha Pentagon destructibles.
+- XP, score, progression jusqu'au niveau 45, points de statistiques et choix de classe.
+- Dégâts au contact, recul, points de vie, régénération, invulnérabilité temporaire.
+- Mini-carte, HUD, barres de vie/XP, écran pause et écran de fin.
 
-## Contrôles
+### Contrôles
 
-- Flèches : déplacement et direction de tir.
+- Flèches : déplacement du tank et direction de tir.
 - OK : tir manuel.
 - SHIFT : activer/désactiver le tir automatique.
-- ALPHA : activer/désactiver la rotation visuelle (préparation).
-- 1 à 8 : améliorer les statistiques.
-- BACK : pause / retour.
+- 1 à 8 : améliorer les huit statistiques lorsqu'un point est disponible.
+- BACK : pause ; depuis la pause, retour au menu.
+
+### Compilation
+
+Le Makefile produit `target/diep-io.nwa` avec ARM GNU et nwlink :
+
+```sh
+make
+make clean
+```
+
+La compilation GitHub Actions et le test sur calculatrice doivent être vérifiés après chaque évolution.
 
 ## Limites connues
 
-Cette version est une étape de développement, pas une reproduction complète du jeu original. Certains modes ne disposent pas encore de leurs règles dédiées ; l'arbre de classes est réduit ; les drones, pièges, dominators, boss, vrais classements et réglages persistants restent à développer. La mini-carte et le classement sont encore simplifiés. Le comportement doit être vérifié sur l'émulateur et sur une N0120.
-
-## Compilation locale
-
-    make
-    make clean
+Cette version est un jeu indépendant inspiré des mécaniques d'arène de Diep.io, pas une reproduction complète du jeu officiel. Les modes Domination et Maze ont une première implémentation simplifiée ; les équipes et les bots restent basiques. Les drones autonomes, pièges, boss, dominators avancés, arbre de classes complet, sauvegarde persistante et équilibrage approfondi restent à développer. Le comportement et les performances doivent encore être validés sur émulateur et sur une N0120 réelle.
