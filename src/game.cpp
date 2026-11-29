@@ -1,5 +1,6 @@
 #include "game.h"
 #include "eadkpp.h"
+#include <stdlib.h>
 
 namespace {
 constexpr int W=320, H=240, BOT_COUNT=12, SHOT_COUNT=40, BUSH_COUNT=6, CRATE_COUNT=8;
@@ -159,7 +160,7 @@ void botThink(Fighter&f,int index){
  f.anim++;
  int dx=0,dy=0;
  int px=player.x-f.x,py=player.y-f.y;
- bool targetVisible=!inBush(player.x,player.y)||sameBush(f.x,f.y,player.x,player.y)||!inBush(f.x,f.y);
+ bool targetVisible=!inBush(player.x,player.y)||sameBush(f.x,f.y,player.x,player.y);
  int dist=px*px+py*py;
  if(f.think==0){
   f.think=(f.ai==0)?22:((f.ai==1)?13:((f.ai==2)?8:5));
@@ -221,7 +222,7 @@ void drawWorld(){
  drawArena();
  for(int i=0;i<16;i++)if(cubes[i].active){rect(cubes[i].x+3,cubes[i].y+3,8,8,C_GOLD);rect(cubes[i].x+5,cubes[i].y+1,4,12,C_WHITE);}
  for(int i=0;i<BOT_COUNT;i++){
-  bool visible=!bots[i].hidden||!inBush(player.x,player.y)||sameBush(player.x,player.y,bots[i].x,bots[i].y);
+  bool visible=!bots[i].hidden||sameBush(player.x,player.y,bots[i].x,bots[i].y);
   if(bots[i].alive)drawFighter(bots[i],false,visible);
   if(bots[i].alive&&visible&&bots[i].level>=3)rect(bots[i].x+7,bots[i].y-8,5,2,C_GOLD);
  }
