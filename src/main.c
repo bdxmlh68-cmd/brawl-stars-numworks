@@ -55,7 +55,7 @@ static int scene=SC_MENU, mode=M_FFA, menuMode=0, frameNo=0;
 static int cls=C_BASIC, pendingClass=0, level=1, xp=0, score=0, points=0;
 static int stats[S_COUNT]={0}, hp=100, maxhp=100, invuln=0, streak=0;
 static int cameraX=0,cameraY=0,zone=0,zoneOwner=-1;
-static int fireAuto=1,rotation=0,menuPage=0;
+static int fireAuto=1;
 static uint64_t lastKeys=0;
 static uint32_t rng=0xA341316Cu;
 static const char *modeNames[M_COUNT]={"FFA","2 TEAMS","4 TEAMS","DOMINATION","MAZE","SANDBOX"};
@@ -73,7 +73,8 @@ static bool pressed(eadk_keyboard_state_t k,eadk_key_t key){return down(k,key)&&
 static Color teamColor(int t){return teamColors[t&3];}
 static void rect(int x,int y,int w,int h,Color c){
   if(x<0){w+=x;x=0;} if(y<0){h+=y;y=0;}
-  if(x+w>SW)w=SW-x;if(y+h>SH)h=SH-y;
+  if(x+w>SW)w=SW-x;
+  if(y+h>SH)h=SH-y;
   if(w>0&&h>0)eadk_display_push_rect_uniform((eadk_rect_t){(uint16_t)x,(uint16_t)y,(uint16_t)w,(uint16_t)h},c);
 }
 static void outline(int x,int y,int w,int h,Color c){rect(x,y,w,1,c);rect(x,y+h-1,w,1,c);rect(x,y,1,h,c);rect(x+w-1,y,1,h,c);}
@@ -90,7 +91,7 @@ static void giveXP(int v){
   xp+=v;score+=v;
   while(level<MAX_LEVEL&&xp>=xpNeed(level)){
     xp-=xpNeed(level);level++;points++;
-    if(level==15||level==30||level==45){scene=SC_CLASS;pendingClass=level;}
+    if(level==15||level==30||level==45){scene=SC_CLASS;pendingClass=level;break;}
   }
 }
 static void spawnShape(int i){
@@ -150,8 +151,10 @@ static void shootTank(Tank*t,int owner,int dx,int dy){
 }
 static void firePlayer(eadk_keyboard_state_t k){
   int dx=0,dy=0;
-  if(down(k,eadk_key_left))dx=-1;if(down(k,eadk_key_right))dx=1;
-  if(down(k,eadk_key_up))dy=-1;if(down(k,eadk_key_down))dy=1;
+  if(down(k,eadk_key_left))dx=-1;
+  if(down(k,eadk_key_right))dx=1;
+  if(down(k,eadk_key_up))dy=-1;
+  if(down(k,eadk_key_down))dy=1;
   if(dx==0&&dy==0){dx=1;dy=0;}
   static int cooldown=0;if(cooldown>0)cooldown--;
   if((fireAuto||down(k,eadk_key_ok))&&cooldown==0){
@@ -206,7 +209,8 @@ static void updateBullets(void){
     if(b->life<=0||b->x<0||b->y<0||b->x>WORLD||b->y>WORLD){b->active=0;continue;}
     if(b->owner==0){
       for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||isFriendly(t->team))continue;
-        if(dist2(b->x,b->y,t->x,t->y)<190){t->hp-=b->damage;b->penetration--;if(t->hp<=0){t->alive=0;t->respawn=45;giveXP(35+t->level*3);}if(b->penetration<=0)b->active=0;break;}
+        if(dist2(b->x,b->y,t->x,t->y)<190){t->hp-=b->damage;b->penetration--;if(t->hp<=0){t->alive=0;t->respawn=45;giveXP(35+t->level*3);}if(b->penetration<=0)b->active=0;
+        break;}
       }
       for(int s=0;s<SHAPE_N&&b->active;s++)if(shapes[s].active&&dist2(b->x,b->y,shapes[s].x,shapes[s].y)<130){
         shapes[s].hp-=b->damage;b->penetration--;if(shapes[s].hp<=0){giveXP(shapes[s].type==SH_ALPHA?250:(shapes[s].type==SH_PENTAGON?75:(shapes[s].type==SH_TRIANGLE?24:9)));shapes[s].active=0;shapes[s].respawn=55;}
@@ -240,18 +244,22 @@ static void updateGame(eadk_keyboard_state_t k){
   int dx=(down(k,eadk_key_right)?1:0)-(down(k,eadk_key_left)?1:0);
   int dy=(down(k,eadk_key_down)?1:0)-(down(k,eadk_key_up)?1:0);
   moveTank(&player,dx,dy,classSpeed(cls)+stats[S_MOVE]/2);
-  if(pressed(k,eadk_key_one))upgrade(0);if(pressed(k,eadk_key_two))upgrade(1);
-  if(pressed(k,eadk_key_three))upgrade(2);if(pressed(k,eadk_key_four))upgrade(3);
-  if(pressed(k,eadk_key_five))upgrade(4);if(pressed(k,eadk_key_six))upgrade(5);
-  if(pressed(k,eadk_key_seven))upgrade(6);if(pressed(k,eadk_key_eight))upgrade(7);
+  if(pressed(k,eadk_key_one))upgrade(0);
+  if(pressed(k,eadk_key_two))upgrade(1);
+  if(pressed(k,eadk_key_three))upgrade(2);
+  if(pressed(k,eadk_key_four))upgrade(3);
+  if(pressed(k,eadk_key_five))upgrade(4);
+  if(pressed(k,eadk_key_six))upgrade(5);
+  if(pressed(k,eadk_key_seven))upgrade(6);
+  if(pressed(k,eadk_key_eight))upgrade(7);
   if(pressed(k,eadk_key_shift))fireAuto=!fireAuto;
-  if(pressed(k,eadk_key_alpha))rotation=!rotation;
   firePlayer(k);updateBots();updateShapes();updateBullets();updateContacts();updateDomination();
   if(frameNo%3==0&&mode!=M_SANDBOX){/* passive XP is deliberately slow */}
   frameNo++;
 }
 static void drawShape(Shape*s){
-  if(!s->active)return;int x=s->x-cameraX,y=s->y-cameraY;
+  if(!s->active)return;
+  int x=s->x-cameraX,y=s->y-cameraY;
   if(x<-15||x>SW+15||y<18||y>218)return;
   Color c=s->type==SH_ALPHA?CYAN:(s->type==SH_PENTAGON?PURPLE:(s->type==SH_TRIANGLE?RED:YELLOW));
   if(s->type==SH_SQUARE){rect(x-5,y-5,11,11,c);rect(x-3,y-3,7,7,WHITE);}
@@ -260,7 +268,8 @@ static void drawShape(Shape*s){
   if(s->type==SH_ALPHA)outline(x-9,y-9,19,19,CYAN);
 }
 static void drawTank(Tank*t,bool me){
-  if(!t->alive)return;int x=t->x-cameraX,y=t->y-cameraY;
+  if(!t->alive)return;
+  int x=t->x-cameraX,y=t->y-cameraY;
   if(x<-18||x>SW+18||y<15||y>222)return;
   Color c=me?BLUE:teamColor(t->team);
   rect(x-8,y-8,16,16,DARK);rect(x-7,y-7,14,14,c);
@@ -273,7 +282,8 @@ static void drawTank(Tank*t,bool me){
   else if(invuln>0&&(frameNo/3)%2==0)outline(x-10,y-10,21,21,CYAN);
 }
 static void drawBullet(Bullet*b){
-  if(!b->active)return;int x=b->x-cameraX,y=b->y-cameraY;
+  if(!b->active)return;
+  int x=b->x-cameraX,y=b->y-cameraY;
   rect(x-2,y-2,5,5,b->owner==0?YELLOW:RED);rect(x-1,y-1,3,3,WHITE);
 }
 static void drawMini(void){
