@@ -1,46 +1,44 @@
-# Arena Brawl — NumWorks N0120
+# Diep.io — NumWorks N0120
 
-Projet de jeu d'arène 2D natif C++/EADK pour NumWorks N0120 (320×240).
+Portage indépendant en C natif avec EADK, destiné à la NumWorks N0120 (écran 320×240, Epsilon 26.4.x).
 
-Le projet vise une expérience de combat d'arène inspirée des jeux de type Brawl, avec des mécaniques et des ressources graphiques originales. Il ne contient pas et ne doit pas intégrer de code ou d'assets extraits de Brawl Stars ou Null's Brawl.
+## Projet Aelyx
 
-## État actuel
+Le point d'entrée est src/main.c. Le projet utilise directement l'API C eadk.h et contient une icône dans src/icon.png. Le ZIP doit conserver cette structure :
 
-La branche de développement active est **`null-brawl-foundation`**.
+    project/
+    ├── src/
+    │   ├── main.c
+    │   └── icon.png
+    └── Makefile
 
-- Cahier des charges complet : [docs/NULL_BRAWL_SPEC.md](docs/NULL_BRAWL_SPEC.md)
-- Plan de développement : [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
-- Premier prototype d'arène : menu, déplacement, tir, bots simples, PV, collisions avec obstacles fixes, pause et écran de résultat.
-- Le prototype est une première tranche technique, pas encore le jeu complet.
-- Compilation et test sur NumWorks physique : à confirmer avant toute distribution.
+Le Makefile produit target/diep-io.nwa avec ARM GNU et nwlink. Aelyx doit fournir les en-têtes EADK et la toolchain compatibles ; la compilation via Aelyx reste à valider.
 
-## Compilation
+## Fonctionnalités présentes dans cette version
 
-Prérequis :
-- toolchain ARM GNU Embedded `arm-none-eabi-gcc/g++`
-- Node.js / npm
-- `nwlink` est appelé automatiquement par le Makefile
+- Arène 1200×1200 avec caméra de suivi et grille.
+- Menu de sélection de mode : FFA, 2 Teams, 4 Teams, Domination, Maze et Sandbox.
+- 12 bots avec profils de déplacement distincts, tirs, équipes et réapparition.
+- Polygones destructibles : carrés, triangles, pentagones, polygones verts et Alpha Pentagon.
+- XP, progression jusqu'au niveau 45, points de statistiques et écran de choix de classe aux niveaux 15, 30 et 45.
+- Huit statistiques améliorables avec les touches 1 à 8.
+- Classes de base et spécialisations provisoires : Twin, Sniper, Machine Gun, Triple Shot, Destroyer, Overseer et Trapper.
+- HUD, barre de vie/XP, mini-carte, panneau de statistiques, classement indicatif, pause et réapparition.
 
-Commandes :
+## Contrôles
 
-```sh
-make
-make run
-make clean
-```
+- Flèches : déplacement et direction de tir.
+- OK : tir manuel.
+- SHIFT : activer/désactiver le tir automatique.
+- ALPHA : activer/désactiver la rotation visuelle (préparation).
+- 1 à 8 : améliorer les statistiques.
+- BACK : pause / retour.
 
-Le fichier attendu est `target/arena-brawl.nwa`.
+## Limites connues
 
-## Contrôles du prototype
+Cette version est une étape de développement, pas une reproduction complète du jeu original. Certains modes ne disposent pas encore de leurs règles dédiées ; l'arbre de classes est réduit ; les drones, pièges, dominators, boss, vrais classements et réglages persistants restent à développer. La mini-carte et le classement sont encore simplifiés. Le comportement doit être vérifié sur l'émulateur et sur une N0120.
 
-- Flèches : déplacement et direction de visée
-- OK : tir principal
-- SHIFT : tir spécial provisoire
-- BACK : pause ; OK reprend ; BACK retourne au lobby
+## Compilation locale
 
-## Règles de développement
-
-- Garder le cahier des charges entier ; les étapes ne suppriment aucune fonctionnalité.
-- Ne pas déclarer une fonction terminée si seul son écran existe.
-- Garder des builds reproductibles et vérifier les limites mémoire.
-- Ressources visuelles et code originaux ; pas d'extraction de client ou d'assets propriétaires.
+    make
+    make clean
