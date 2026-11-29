@@ -1,67 +1,33 @@
 Q ?= @
 CC = arm-none-eabi-gcc
-CXX = arm-none-eabi-g++
 BUILD_DIR = target
 NWLINK = npx --yes nwlink@0.0.16
-LINK_GC = 1
-LTO = 1
 
-define object_for
-$(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(basename $(1))))
-endef
+.PHONY: all build clean
+all: build
+build: $(BUILD_DIR)/diep-io.nwa
 
-src = src/main.cpp src/game.cpp
-
-CPPFLAGS = -std=c++11 -fno-exceptions
-CPPFLAGS += -Os -Wall
-CPPFLAGS += $(shell $(NWLINK) eadk-cflags)
-LDFLAGS = -Wl,--relocatable
-LDFLAGS += -nostartfiles
-LDFLAGS += --specs=nano.specs
-
-ifeq ($(LINK_GC),1)
-CPPFLAGS += -fdata-sections -ffunction-sections
+CFLAGS = -std=c11 -Os -Wall -Wextra
+CFLAGS += $(shell $(NWLINK) eadk-cflags)
+CFLAGS += -ffunction-sections -fdata-sections -flto -fwhole-program -fvisibility=internal
+LDFLAGS = -Wl,--relocatable -nostartfiles --specs=nano.specs
 LDFLAGS += -Wl,-e,main -Wl,-u,eadk_app_name -Wl,-u,eadk_app_icon -Wl,-u,eadk_api_level
-LDFLAGS += -Wl,--gc-sections
-endif
+LDFLAGS += -Wl,--gc-sections -flinker-output=nolto-rel
 
-ifeq ($(LTO),1)
-CPPFLAGS += -flto -fno-fat-lto-objects
-CPPFLAGS += -fwhole-program
-CPPFLAGS += -fvisibility=internal
-LDFLAGS += -flinker-output=nolto-rel
-endif
+$(BUILD_DIR)/diep-io.nwa: $(BUILD_DIR)/main.o $(BUILD_DIR)/icon.o
+	@echo "LINK    $@"
+	$(Q) $(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-.PHONY: build
-build: $(BUILD_DIR)/arena-brawl.bin
+$(BUILD_DIR)/main.o: src/main.c | $(BUILD_DIR)
+	@echo "CC      $<"
+	$(Q) $(CC) $(CFLAGS) -c $< -o $@
 
-.PHONY: run
-run: $(BUILD_DIR)/arena-brawl.nwa
-	@echo "INSTALL $<"
-	$(Q) $(NWLINK) install-nwa $<
-
-$(BUILD_DIR)/arena-brawl.bin: $(BUILD_DIR)/arena-brawl.nwa
-	@echo "BIN     $@"
-	$(Q) $(NWLINK) nwa-bin $< $@
-
-$(BUILD_DIR)/arena-brawl.nwa: $(call object_for,$(src)) $(BUILD_DIR)/icon.o
-	@echo "LD      $@"
-	$(Q) $(CC) $(CPPFLAGS) $(LDFLAGS) $^ -o $@
-
-$(addprefix $(BUILD_DIR)/,%.o): %.cpp | $(BUILD_DIR)
-	@echo "CXX     $^"
-	$(Q) mkdir -p $(dir $@)
-	$(Q) $(CXX) $(CPPFLAGS) -c $^ -o $@
-
-$(BUILD_DIR)/icon.o: src/icon.png
+$(BUILD_DIR)/icon.o: src/icon.png | $(BUILD_DIR)
 	@echo "ICON    $<"
 	$(Q) $(NWLINK) png-icon-o $< $@
 
-.PRECIOUS: $(BUILD_DIR)
 $(BUILD_DIR):
 	$(Q) mkdir -p $@
 
-.PHONY: clean
 clean:
-	@echo "CLEAN"
 	$(Q) rm -rf $(BUILD_DIR)
