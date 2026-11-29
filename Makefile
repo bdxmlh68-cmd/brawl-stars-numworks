@@ -7,7 +7,7 @@ NWLINK = npx --yes nwlink@0.0.16
 all: build
 build: $(BUILD_DIR)/diep-io.nwa
 
-CFLAGS = -std=c11 -Os -Wall -Wextra
+CFLAGS = -std=c11 -Os -Wall -Wextra -Iinclude
 CFLAGS += $(shell $(NWLINK) eadk-cflags)
 CFLAGS += -ffunction-sections -fdata-sections -flto -fwhole-program -fvisibility=internal
 LDFLAGS = -Wl,--relocatable -nostartfiles --specs=nano.specs
