@@ -194,7 +194,7 @@ static void drawSkillPanel(void){
   for(int i=0;i<8;i++){int y=28+i*12;text(skillNames[i],6,y,C_DARK,RGB(246,248,252));bar(62,y+2,27,6,player.skill[i],7,C_BLUE);}
 }
 static void drawScoreboard(void){
-  fill(237,74,80,RGB(246,248,252));outline(237,74,80,RGB(170,183,201));text("TOP TANKS",243,78,C_DARK,RGB(246,248,252));
+  fill(237,74,80,56,RGB(246,248,252));outline(237,74,80,RGB(170,183,201));text("TOP TANKS",243,78,C_DARK,RGB(246,248,252));
   for(int i=0;i<4;i++){int best=-1;for(int j=0;j<BOT_COUNT;j++)if(bots[j].alive&&(best<0||bots[j].score>bots[best].score))best=j;
     if(best>=0){char b[16];snprintf(b,sizeof(b),"BOT %02d",best+1);text(b,243,91+i*9,teamColor(bots[best].team),RGB(246,248,252));}
   }
