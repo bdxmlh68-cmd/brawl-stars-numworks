@@ -2,10 +2,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "Diep.io";
+/* Shape Arena Ultimate - EADK / NumWorks N0120
+ * A non-violent arena game focused on collecting, evasion and zone control.
+ * Rendering is deliberately immediate-mode: clear once, draw the complete
+ * frame, then sleep for a fixed 20 ms cadence. No partial-frame flashing.
+ */
+
+const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "Shape Arena";
 const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
 
 #define SW 320
@@ -13,270 +18,279 @@ const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level")))
 #define WORLD 1200
 #define BOT_COUNT 12
 #define SHAPE_COUNT 58
-#define BULLET_COUNT 84
 #define MAX_LEVEL 45
+#define FRAME_MS 20
 #define PI2 6.2831853f
 
 typedef uint16_t Color;
 #define RGB(r,g,b) ((Color)((((r)&248)<<8)|(((g)&252)<<3)|((b)>>3)))
-#define C_BG RGB(238,242,248)
-#define C_GRID RGB(219,226,236)
-#define C_PANEL RGB(25,34,52)
-#define C_WHITE RGB(255,255,255)
-#define C_BLUE RGB(42,139,239)
-#define C_RED RGB(231,76,80)
-#define C_GREEN RGB(55,190,115)
-#define C_YELLOW RGB(250,203,65)
-#define C_PURPLE RGB(147,102,220)
-#define C_ORANGE RGB(242,145,54)
-#define C_DARK RGB(65,78,99)
-#define C_GREY RGB(160,172,190)
+#define BG RGB(14,20,34)
+#define GRID RGB(26,36,55)
+#define PANEL RGB(22,31,49)
+#define WHITE RGB(239,245,255)
+#define MUTED RGB(145,162,185)
+#define BLUE RGB(48,151,255)
+#define CYAN RGB(55,220,220)
+#define RED RGB(245,91,108)
+#define GREEN RGB(70,210,137)
+#define YELLOW RGB(255,208,82)
+#define PURPLE RGB(171,123,255)
+#define ORANGE RGB(255,151,75)
+#define DARK RGB(6,10,19)
+#define LINE RGB(65,83,111)
 
-enum { MODE_FFA, MODE_2TEAMS, MODE_4TEAMS, MODE_DOMINATION, MODE_MAZE, MODE_SANDBOX, MODE_COUNT };
-enum { CLS_TANK, CLS_TWIN, CLS_SNIPER, CLS_MACHINE, CLS_TRIPLE, CLS_DESTROYER, CLS_OVERSEER, CLS_TRAPPER, CLS_COUNT };
-enum { SC_TITLE, SC_PLAY, SC_PAUSE, SC_DEAD, SC_CLASS };
-enum { SH_SQUARE, SH_TRIANGLE, SH_PENTAGON, SH_ALPHA, SH_GREEN, SH_CRASHER };
+enum { MODE_FREE, MODE_DUO, MODE_SQUAD, MODE_CONTROL, MODE_MAZE, MODE_ZEN, MODE_COUNT };
+enum { ROLE_RUNNER, ROLE_SCOUT, ROLE_MAGNET, ROLE_GUARDIAN, ROLE_RANGER, ROLE_COLLECTOR, ROLE_NOMAD, ROLE_MASTER, ROLE_COUNT };
+enum { SC_MENU, SC_GAME, SC_PAUSE, SC_OVER, SC_LEVEL };
+enum { SH_SQUARE, SH_TRIANGLE, SH_PENTAGON, SH_RARE };
 
-typedef struct { int x,y,hp,maxhp,type,active,respawn; } Shape;
-typedef struct { int x,y,vx,vy,damage,life,owner,active,kind; } Bullet;
+typedef struct { int x,y,type,value,active,phase; } Shape;
 typedef struct {
-  int x,y,hp,maxhp,level,xp,score,points,team,cls,alive,respawn,cooldown;
-  int skill[8],regen,ai,aiTimer,strafe;
-} Tank;
+  int x,y,vx,vy,level,xp,score,team,role,alive,respawn,ai,aiClock;
+  int skill[8],points,streak;
+} Actor;
 
-static Tank player, bots[BOT_COUNT];
+static Actor player, bots[BOT_COUNT];
 static Shape shapes[SHAPE_COUNT];
-static Bullet bullets[BULLET_COUNT];
-static int scene=SC_TITLE, mode=MODE_FFA, menuMode=0, frameNo=0, kills=0;
-static int autoFire=1, autoSpin=0, wasShift=0, wasAlpha=0, aimX=1, aimY=0;
-static int pendingClass=0, deathLevel=1, matchSeconds=0, bestScore=0;
-static uint32_t rng=0x8F31A5D7u;
-static const char *modeNames[MODE_COUNT]={"FFA","2 TEAMS","4 TEAMS","DOMINATION","MAZE","SANDBOX"};
-static const char *classNames[CLS_COUNT]={"TANK","TWIN","SNIPER","MACHINE GUN","TRIPLE SHOT","DESTROYER","OVERSEER","TRAPPER"};
-static const char *skillNames[8]={"REGEN","MAX HP","BODY","BULLET SPD","PENET.","DAMAGE","RELOAD","MOVE"};
+static int scene=SC_MENU, mode=MODE_FREE, menuMode=0;
+static int frameNo=0, elapsed=0, captured=0, bestScore=0;
+static int pendingLevel=0, menuSelection=0, lastKeys=0;
+static uint32_t rng=0x9E3779B9u;
+static int zoneOwner=-1, zoneProgress=0;
+static const char *modeNames[MODE_COUNT]={"FREE ARENA","DUO TEAMS","SQUADS","ZONE RUSH","MAZE RUN","ZEN FARM"};
+static const char *roleNames[ROLE_COUNT]={"RUNNER","SCOUT","MAGNET","GUARDIAN","RANGER","COLLECTOR","NOMAD","MASTER"};
+static const char *skillNames[8]={"SPEED","MAGNET","BONUS XP","SHIELD","REGEN","VISION","STREAK","LUCK"};
+static const Color teamColors[4]={BLUE,RED,GREEN,PURPLE};
 
-static int rnd(int n){ rng^=rng<<13; rng^=rng>>17; rng^=rng<<5; return n>0?(int)(rng%(uint32_t)n):0; }
+static int rnd(int n){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return n>0?(int)(rng%(uint32_t)n):0;}
 static int clampi(int v,int lo,int hi){return v<lo?lo:(v>hi?hi:v);}
-static int absi(int v){return v<0?-v:v;}
+static int abs_i(int v){return v<0?-v:v;}
+static int sign_i(int v){return v<0?-1:(v>0?1:0);}
 static int dist2(int x,int y,int a,int b){int dx=x-a,dy=y-b;return dx*dx+dy*dy;}
-static int signi(int v){return v<0?-1:(v>0?1:0);}
-static Color teamColor(int t){static Color c[4]={C_BLUE,C_RED,C_GREEN,C_PURPLE};return c[t&3];}
-static void fill(int x,int y,int w,int h,Color c){
+static bool down(eadk_keyboard_state_t k,eadk_key_t key){return eadk_keyboard_key_down(k,key);}
+static bool pressed(eadk_keyboard_state_t k,eadk_key_t key){return down(k,key)&&!(lastKeys&(1u<<(unsigned)key));}
+static Color teamColor(int t){return teamColors[t&3];}
+
+static void rect(int x,int y,int w,int h,Color c){
   if(x<0){w+=x;x=0;} if(y<0){h+=y;y=0;}
   if(x+w>SW)w=SW-x; if(y+h>SH)h=SH-y;
   if(w>0&&h>0)eadk_display_push_rect_uniform((eadk_rect_t){(uint16_t)x,(uint16_t)y,(uint16_t)w,(uint16_t)h},c);
 }
-static void text(const char*s,int x,int y,Color fg,Color bg){eadk_display_draw_string(s,(eadk_point_t){(uint16_t)x,(uint16_t)y},false,fg,bg);}
-static void bigText(const char*s,int x,int y,Color fg,Color bg){eadk_display_draw_string(s,(eadk_point_t){(uint16_t)x,(uint16_t)y},true,fg,bg);}
-static void outline(int x,int y,int w,int h,Color c){fill(x,y,w,1,c);fill(x,y+h-1,w,1,c);fill(x,y,1,h,c);fill(x+w-1,y,1,h,c);}
-static void bar(int x,int y,int w,int h,int v,int max,Color c){fill(x,y,w,h,C_DARK);if(max>0&&v>0)fill(x+1,y+1,(w-2)*clampi(v,0,max)/max,h-2,c);}
-static int xpFor(int level){return 30+level*level*3;}
-static int maxHp(void){return 100+player.skill[1]*20;}
-static int moveSpeed(void){return 2+player.skill[7]/2;}
-static int reloadRate(void){return clampi(12-player.skill[6],3,12);}
-static int bulletDamage(void){return 8+player.skill[5]*4;}
-static int bulletSpeed(void){return 5+player.skill[3];}
-static int teamCount(void){return mode==MODE_2TEAMS?2:(mode==MODE_4TEAMS?4:1);}
-static bool isEnemy(int team){return mode==MODE_FFA||mode==MODE_SANDBOX||team!=player.team;}
-static void addXp(int value){
-  player.xp+=value;player.score+=value;
-  while(player.level<MAX_LEVEL&&player.xp>=xpFor(player.level)){
-    player.xp-=xpFor(player.level);player.level++;
+static void outline(int x,int y,int w,int h,Color c){rect(x,y,w,1,c);rect(x,y+h-1,w,1,c);rect(x,y,1,h,c);rect(x+w-1,y,1,h,c);}
+static void label(const char*s,int x,int y,Color fg,Color bg){eadk_display_draw_string(s,(eadk_point_t){(uint16_t)x,(uint16_t)y},false,fg,bg);}
+static void heading(const char*s,int x,int y,Color fg,Color bg){eadk_display_draw_string(s,(eadk_point_t){(uint16_t)x,(uint16_t)y},true,fg,bg);}
+static void bar(int x,int y,int w,int h,int v,int max,Color c){
+  rect(x,y,w,h,DARK); if(max>0&&v>0){int fillw=(w-2)*clampi(v,0,max)/max;if(fillw>0)rect(x+1,y+1,fillw,h-2,c);}
+}
+static int xpNeed(int level){return 22+level*level*2;}
+static int speedStat(void){return 2+player.skill[0]/2+(player.role==ROLE_RUNNER?1:0);}
+static int magnetRange(void){int r=24+player.skill[1]*9;return player.role==ROLE_MAGNET?r+35:r;}
+static int xpBonus(void){return player.skill[2]+(player.role==ROLE_COLLECTOR?2:0);}
+static int botCountTeams(void){return mode==MODE_DUO?2:((mode==MODE_SQUAD||mode==MODE_CONTROL)?4:1);}
+static bool friendly(int team){return (mode==MODE_DUO||mode==MODE_SQUAD||mode==MODE_CONTROL)&&team==player.team;}
+static void award(int amount){
+  if(amount<1)return;
+  amount+=amount*xpBonus()/10;
+  player.xp+=amount;player.score+=amount;
+  while(player.level<MAX_LEVEL&&player.xp>=xpNeed(player.level)){
+    player.xp-=xpNeed(player.level);player.level++;
     if(player.level<=33)player.points++;
-    if(player.level==15||player.level==30||player.level==45){pendingClass=player.level;scene=SC_CLASS;break;}
+    if(player.level==15||player.level==30||player.level==45){pendingLevel=player.level;scene=SC_LEVEL;break;}
   }
 }
 static void spawnShape(int i){
-  Shape*s=&shapes[i];s->type=(i%23==0)?SH_ALPHA:((i%13==0)?SH_GREEN:((i%7==0)?SH_PENTAGON:((i%3==0)?SH_TRIANGLE:SH_SQUARE)));
-  s->x=24+rnd(WORLD-48);s->y=24+rnd(WORLD-48);s->active=1;s->respawn=0;
-  s->maxhp=s->hp=s->type==SH_ALPHA?650:(s->type==SH_GREEN?70:(s->type==SH_PENTAGON?125:(s->type==SH_TRIANGLE?30:12)));
+  Shape*s=&shapes[i];int roll=rnd(100);
+  s->type=roll<3?SH_RARE:(roll<22?SH_PENTAGON:(roll<53?SH_TRIANGLE:SH_SQUARE));
+  s->value=s->type==SH_RARE?250:(s->type==SH_PENTAGON?70:(s->type==SH_TRIANGLE?22:8));
+  s->x=24+rnd(WORLD-48);s->y=24+rnd(WORLD-48);s->active=1;s->phase=rnd(60);
 }
 static void spawnBot(int i){
-  Tank*t=&bots[i];t->x=35+rnd(WORLD-70);t->y=35+rnd(WORLD-70);t->team=teamCount()>1?i%teamCount():((i%5)==0?1:0);
-  t->level=1+rnd(12);t->cls=(i%7==0)?CLS_SNIPER:((i%5==0)?CLS_TWIN:CLS_TANK);
-  t->maxhp=85+t->level*5;t->hp=t->maxhp;t->alive=1;t->respawn=0;t->cooldown=10+rnd(35);
-  t->ai=i%4;t->aiTimer=0;t->strafe=(i%2)?1:-1;
+  Actor*b=&bots[i];b->x=35+rnd(WORLD-70);b->y=35+rnd(WORLD-70);b->vx=0;b->vy=0;
+  b->team=botCountTeams()>1?i%botCountTeams():i%4;b->level=1+rnd(16);
+  b->xp=0;b->score=0;b->alive=1;b->respawn=0;b->ai=i%5;b->aiClock=rnd(80);
+  b->role=i%ROLE_COUNT;
 }
 static void resetGame(void){
-  memset(&player,0,sizeof(player));memset(bullets,0,sizeof(bullets));
-  player.x=WORLD/2;player.y=WORLD/2;player.hp=player.maxhp=100;player.level=1;player.alive=1;player.team=0;player.cls=CLS_TANK;
+  memset(&player,0,sizeof(player));player.x=WORLD/2;player.y=WORLD/2;player.level=1;player.alive=1;player.role=ROLE_RUNNER;player.team=0;
   for(int i=0;i<BOT_COUNT;i++)spawnBot(i);
   for(int i=0;i<SHAPE_COUNT;i++)spawnShape(i);
-  kills=0;frameNo=0;matchSeconds=0;aimX=1;aimY=0;autoFire=1;scene=SC_PLAY;
+  frameNo=0;elapsed=0;captured=0;zoneOwner=-1;zoneProgress=0;scene=SC_GAME;
 }
-static void addBullet(int owner,int x,int y,int dx,int dy,int damage,int kind){
-  for(int i=0;i<BULLET_COUNT;i++)if(!bullets[i].active){
-    int speed=owner<0?bulletSpeed():5;
-    bullets[i]=(Bullet){x,y,dx*speed,dy*speed,damage,48,owner,1,kind};return;
-  }
-}
-static void shootPlayer(void){
-  int dx=aimX,dy=aimY;
-  if(player.cls==CLS_TWIN){addBullet(-1,player.x-5,player.y,dx,dy,bulletDamage(),0);addBullet(-1,player.x+5,player.y,dx,dy,bulletDamage(),0);}
-  else if(player.cls==CLS_TRIPLE){addBullet(-1,player.x,player.y,dx,dy,bulletDamage(),0);addBullet(-1,player.x,player.y,dy,-dx,bulletDamage(),0);addBullet(-1,player.x,player.y,-dy,dx,bulletDamage(),0);}
-  else if(player.cls==CLS_DESTROYER){addBullet(-1,player.x,player.y,dx,dy,bulletDamage()*2,1);}
-  else if(player.cls==CLS_OVERSEER){addBullet(-1,player.x,player.y,dx,dy,bulletDamage(),2);}
-  else if(player.cls==CLS_TRAPPER){addBullet(-1,player.x,player.y,dx,dy,bulletDamage(),3);}
-  else {addBullet(-1,player.x,player.y,dx,dy,bulletDamage(),0);}
+static void moveActor(Actor*a,int dx,int dy,int maxSpeed){
+  a->vx=(a->vx*3+dx*maxSpeed)/4;a->vy=(a->vy*3+dy*maxSpeed)/4;
+  a->x=clampi(a->x+a->vx,12,WORLD-12);a->y=clampi(a->y+a->vy,12,WORLD-12);
 }
 static void updateBots(void){
   for(int i=0;i<BOT_COUNT;i++){
-    Tank*t=&bots[i];
-    if(!t->alive){if(t->respawn>0)t->respawn--;else spawnBot(i);continue;}
-    int targetX=player.x,targetY=player.y;
-    if(!isEnemy(t->team)){targetX=WORLD/2+(i%3)*45;targetY=WORLD/2+(i%4)*35;}
-    int dx=targetX-t->x,dy=targetY-t->y,ad=absi(dx)+absi(dy);
-    if(t->ai==0){if(ad>145){t->x+=signi(dx);t->y+=signi(dy);}else{t->x+=signi(-dy)*t->strafe;t->y+=signi(dx)*t->strafe;}}
-    else if(t->ai==1){if(ad>240){t->x+=signi(dx)*2;t->y+=signi(dy)*2;}else if(ad<120){t->x-=signi(dx);t->y-=signi(dy);}}
-    else if(t->ai==2){if(ad>210){t->x+=signi(dx);t->y+=signi(dy);}else if(ad<160){t->x-=signi(dx);t->y-=signi(dy);}}
-    else {t->x+=signi(-dy);t->y+=signi(dx);}
-    t->x=clampi(t->x,12,WORLD-12);t->y=clampi(t->y,12,WORLD-12);
-    if(t->cooldown>0)t->cooldown--;
-    if(t->cooldown==0&&ad<370&&isEnemy(t->team)){
-      int ax=absi(dx)>absi(dy)?signi(dx):0,ay=absi(dy)>=absi(dx)?signi(dy):0;
-      addBullet(i,t->x,t->y,ax,ay,5+t->level/2,0);t->cooldown=26+(i%5)*8;
+    Actor*b=&bots[i];
+    if(!b->alive){if(b->respawn>0)b->respawn--;else spawnBot(i);continue;}
+    int tx=b->x,ty=b->y,best=0x7fffffff;
+    for(int s=0;s<SHAPE_COUNT;s++)if(shapes[s].active){
+      int d=dist2(b->x,b->y,shapes[s].x,shapes[s].y);
+      if(d<best){best=d;tx=shapes[s].x;ty=shapes[s].y;}
     }
-    if(t->hp<t->maxhp&&frameNo%45==0)t->hp++;
+    int dx=tx-b->x,dy=ty-b->y;
+    if(b->ai==0&&dist2(b->x,b->y,player.x,player.y)<18000){dx=b->x-player.x;dy=b->y-player.y;}
+    else if(b->ai==1&&dist2(b->x,b->y,player.x,player.y)<40000){dx=player.x-b->x;dy=player.y-b->y;}
+    else if(b->ai==2){dx+=((i*37+frameNo*3)%81)-40;dy+=((i*19+frameNo*2)%81)-40;}
+    else if(b->ai==3&&dist2(b->x,b->y,WORLD/2,WORLD/2)<95000){dx=b->x-WORLD/2;dy=b->y-WORLD/2;}
+    int norm=abs_i(dx)+abs_i(dy);int step=norm>0?1:0;
+    int mx=norm>90?sign_i(dx)*step:0,my=norm>90?sign_i(dy)*step:0;
+    if(b->ai==4&&norm<120){mx=sign_i(-dy);my=sign_i(dx);}
+    moveActor(b,mx,my,1+(b->level>12));
+    for(int s=0;s<SHAPE_COUNT;s++)if(shapes[s].active&&dist2(b->x,b->y,shapes[s].x,shapes[s].y)<250){
+      b->score+=shapes[s].value;b->xp+=shapes[s].value;shapes[s].active=0;shapes[s].phase=1;break;
+    }
+    if(dist2(b->x,b->y,player.x,player.y)<260&&!friendly(b->team)&&mode!=MODE_ZEN){
+      if(player.skill[3]<3){player.score=player.score>5?player.score-5:0;player.streak=0;}
+      b->vx=-b->vx;b->vy=-b->vy;
+      b->x=clampi(b->x+sign_i(b->x-player.x)*5,12,WORLD-12);
+      b->y=clampi(b->y+sign_i(b->y-player.y)*5,12,WORLD-12);
+    }
+    b->aiClock++;
   }
 }
-static void updateBullets(void){
-  for(int i=0;i<BULLET_COUNT;i++){
-    Bullet*b=&bullets[i];if(!b->active)continue;
-    b->x+=b->vx;b->y+=b->vy;if(--b->life<=0||b->x<0||b->y<0||b->x>WORLD||b->y>WORLD){b->active=0;continue;}
-    if(b->owner<0){
-      for(int s=0;s<SHAPE_COUNT;s++){Shape*q=&shapes[s];if(q->active&&dist2(b->x,b->y,q->x,q->y)<150){
-        q->hp-=b->damage;b->active=0;if(q->hp<=0){int xp=q->type==SH_ALPHA?3000:(q->type==SH_GREEN?250:(q->type==SH_PENTAGON?130:(q->type==SH_TRIANGLE?25:10)));addXp(xp);q->active=0;q->respawn=1;}
-        break;
-      }}
-      if(!b->active)continue;
-      for(int j=0;j<BOT_COUNT;j++){Tank*t=&bots[j];if(t->alive&&isEnemy(t->team)&&dist2(b->x,b->y,t->x,t->y)<210){
-        t->hp-=b->damage;b->active=0;if(t->hp<=0){t->alive=0;t->respawn=100+(j%4)*35;addXp(100+t->level*25);kills++;}break;
-      }}
-    }else if(dist2(b->x,b->y,player.x,player.y)<210){
-      player.hp-=b->damage;b->active=0;if(player.hp<=0){player.hp=0;deathLevel=player.level;bestScore=player.score;scene=SC_DEAD;}
+static void updateShapes(void){
+  for(int i=0;i<SHAPE_COUNT;i++){
+    Shape*s=&shapes[i];
+    if(!s->active){if(s->phase>0)s->phase--;if(s->phase==0)spawnShape(i);continue;}
+    if(dist2(player.x,player.y,s->x,s->y)<magnetRange()*magnetRange()){
+      int dx=player.x-s->x,dy=player.y-s->y;
+      if(abs_i(dx)+abs_i(dy)>4){s->x+=sign_i(dx)*2;s->y+=sign_i(dy)*2;}
+    }
+    if(dist2(player.x,player.y,s->x,s->y)<210){
+      award(s->value);player.streak++;captured++;s->active=0;s->phase=18;
     }
   }
-  for(int i=0;i<SHAPE_COUNT;i++)if(!shapes[i].active&&shapes[i].respawn){shapes[i].respawn=0;spawnShape(i);}
+}
+static void updateZone(void){
+  if(mode!=MODE_CONTROL)return;
+  int d=dist2(player.x,player.y,WORLD/2,WORLD/2);
+  if(d<15000){zoneProgress=clampi(zoneProgress+1,0,100);if(zoneProgress>=100)zoneOwner=0;}
+  for(int i=0;i<BOT_COUNT;i++)if(bots[i].alive&&dist2(bots[i].x,bots[i].y,WORLD/2,WORLD/2)<15000){
+    zoneProgress=clampi(zoneProgress-1,0,100);if(zoneProgress==0)zoneOwner=bots[i].team;
+  }
+}
+static void updateGame(eadk_keyboard_state_t k){
+  int dx=(down(k,eadk_key_right)?1:0)-(down(k,eadk_key_left)?1:0);
+  int dy=(down(k,eadk_key_down)?1:0)-(down(k,eadk_key_up)?1:0);
+  if(dx&&dy){dx=dx*3/4;dy=dy*3/4;}
+  moveActor(&player,dx,dy,speedStat());
+  if(pressed(k,eadk_key_one)&&player.points>0&&player.skill[0]<7){player.skill[0]++;player.points--;}
+  if(pressed(k,eadk_key_two)&&player.points>0&&player.skill[1]<7){player.skill[1]++;player.points--;}
+  if(pressed(k,eadk_key_three)&&player.points>0&&player.skill[2]<7){player.skill[2]++;player.points--;}
+  if(pressed(k,eadk_key_four)&&player.points>0&&player.skill[3]<7){player.skill[3]++;player.points--;}
+  if(pressed(k,eadk_key_five)&&player.points>0&&player.skill[4]<7){player.skill[4]++;player.points--;}
+  if(pressed(k,eadk_key_six)&&player.points>0&&player.skill[5]<7){player.skill[5]++;player.points--;}
+  if(pressed(k,eadk_key_seven)&&player.points>0&&player.skill[6]<7){player.skill[6]++;player.points--;}
+  if(pressed(k,eadk_key_eight)&&player.points>0&&player.skill[7]<7){player.skill[7]++;player.points--;}
+  updateBots();updateShapes();updateZone();frameNo++;
+  if(frameNo%50==0){elapsed++;if(player.skill[4]>0&&player.streak>0)player.streak=clampi(player.streak+1,0,99);}
 }
 static void drawShape(const Shape*s,int cx,int cy){
-  if(!s->active)return;int x=s->x-cx,y=s->y-cy;if(x<-18||x>SW+18||y<15||y>SH-15)return;
-  Color c=s->type==SH_ALPHA?C_ORANGE:(s->type==SH_GREEN?C_GREEN:(s->type==SH_PENTAGON?C_PURPLE:(s->type==SH_TRIANGLE?C_RED:C_YELLOW)));
-  if(s->type==SH_SQUARE){fill(x-6,y-6,13,13,C_DARK);fill(x-5,y-5,11,11,c);}
-  else if(s->type==SH_TRIANGLE){fill(x-2,y-8,5,16,C_DARK);fill(x-6,y+1,13,5,C_DARK);fill(x-1,y-6,3,13,c);fill(x-4,y+2,9,3,c);}
-  else {fill(x-8,y-5,17,11,C_DARK);fill(x-5,y-8,11,17,C_DARK);fill(x-7,y-4,15,9,c);fill(x-4,y-7,9,15,c);}
-  if(s->hp<s->maxhp)bar(x-8,y+10,16,3,s->hp,s->maxhp,C_GREEN);
+  if(!s->active)return;int x=s->x-cx,y=s->y-cy;if(x<-12||x>SW+12||y<18||y>SH-24)return;
+  Color c=s->type==SH_RARE?CYAN:(s->type==SH_PENTAGON?PURPLE:(s->type==SH_TRIANGLE?RED:YELLOW));
+  int pulse=(s->phase/10)&1;
+  if(s->type==SH_SQUARE){rect(x-5,y-5,11,11,c);rect(x-3,y-3,7,7,WHITE);}
+  else if(s->type==SH_TRIANGLE){rect(x-2,y-7,5,14,c);rect(x-5,y+1,11,4,c);rect(x-1,y-4,3,7,WHITE);}
+  else {rect(x-7,y-4,15,9,c);rect(x-4,y-7,9,15,c);rect(x-2,y-2,5,5,WHITE);}
+  if(s->type==SH_RARE&&pulse)outline(x-9,y-9,19,19,CYAN);
 }
-static void drawTank(const Tank*t,int x,int y,bool isPlayer){
-  Color c=isPlayer?C_BLUE:teamColor(t->team);fill(x-9,y-9,19,19,C_DARK);
-  if(t->cls==CLS_TWIN){fill(x-3,y-15,7,17,C_DARK);fill(x-8,y-12,5,14,C_DARK);fill(x-2,y-14,5,15,RGB(190,201,216));fill(x-7,y-11,3,12,RGB(190,201,216));}
-  else if(t->cls==CLS_SNIPER){fill(x-2,y-18,5,20,C_DARK);fill(x-1,y-17,3,18,RGB(195,205,220));}
-  else if(t->cls==CLS_DESTROYER){fill(x-4,y-18,9,20,C_DARK);fill(x-3,y-17,7,18,RGB(190,201,216));}
-  else if(t->cls==CLS_TRIPLE){fill(x-2,y-16,5,18,C_DARK);fill(x-8,y-12,5,14,C_DARK);fill(x+4,y-12,5,14,C_DARK);}
-  else {fill(x-3,y-15,7,17,C_DARK);fill(x-2,y-14,5,15,RGB(190,201,216));}
-  fill(x-7,y-7,15,15,c);fill(x-4,y-4,9,9,RGB(235,241,249));
-  if(!isPlayer)bar(x-9,y-14,19,3,t->hp,t->maxhp,C_GREEN);
+static void drawActor(const Actor*a,int x,int y,bool isPlayer){
+  Color c=isPlayer?BLUE:teamColor(a->team);
+  rect(x-7,y-8,15,16,DARK);rect(x-6,y-7,13,14,c);
+  rect(x-3,y-4,7,8,WHITE);rect(x-2,y-2,5,4,c);
+  if(!isPlayer){rect(x-8,y-12,17,2,DARK);rect(x-7,y-11,15,1,GREEN);}
+  else {rect(x-9,y+9,19,2,CYAN);}
 }
-static void drawMinimap(void){
-  fill(270,25,43,43,RGB(226,233,243));outline(270,25,43,43,C_DARK);
-  for(int i=0;i<BOT_COUNT;i++)if(bots[i].alive){int x=271+bots[i].x*41/WORLD,y=26+bots[i].y*41/WORLD;fill(x,y,2,2,teamColor(bots[i].team));}
-  fill(290+player.x*21/WORLD,45+player.y*21/WORLD,3,3,C_BLUE);
+static void drawMiniMap(void){
+  rect(270,23,43,43,PANEL);outline(270,23,43,43,LINE);
+  for(int i=0;i<BOT_COUNT;i++)if(bots[i].alive){int x=271+bots[i].x*41/WORLD,y=24+bots[i].y*41/WORLD;rect(x,y,2,2,teamColor(bots[i].team));}
+  rect(271+player.x*41/WORLD,24+player.y*41/WORLD,3,3,CYAN);
+}
+static void drawStats(void){
+  rect(4,23,91,100,PANEL);outline(4,23,91,100,LINE);
+  for(int i=0;i<8;i++){int y=27+i*11;label(skillNames[i],7,y,MUTED,PANEL);bar(64,y+2,26,6,player.skill[i],7,BLUE);}
+}
+static void drawTop(void){
+  rect(235,73,79,59,PANEL);outline(235,73,79,59,LINE);label("TOP SCORES",241,77,CYAN,PANEL);
+  int shown=0,used[BOT_COUNT]={0};
+  for(int rank=0;rank<3;rank++){
+    int best=-1;
+    for(int i=0;i<BOT_COUNT;i++)if(!used[i]&&bots[i].alive&&(best<0||bots[i].score>bots[best].score))best=i;
+    if(best>=0){used[best]=1;char b[18];snprintf(b,sizeof(b),"BOT %02d %d",best+1,bots[best].score);label(b,241,91+rank*11,teamColor(bots[best].team),PANEL);shown++;}
+  }
+  if(!shown)label("FIND SHAPES",241,96,MUTED,PANEL);
 }
 static void drawHud(void){
-  fill(0,0,SW,17,C_PANEL);text("DIEP.IO",5,3,C_YELLOW,C_PANEL);
-  char b[28];snprintf(b,sizeof(b),"LV %02d  %s",player.level,classNames[player.cls]);text(b,72,3,C_WHITE,C_PANEL);
-  text(modeNames[mode],246,3,C_GREY,C_PANEL);
-  fill(0,218,SW,22,C_PANEL);text("HP",4,225,C_WHITE,C_PANEL);bar(22,224,66,8,player.hp,player.maxhp,C_GREEN);
-  text("XP",94,225,C_WHITE,C_PANEL);bar(111,224,80,8,player.xp,xpFor(player.level),C_YELLOW);
-  snprintf(b,sizeof(b),"PTS %02d",player.points);text(b,202,225,C_WHITE,C_PANEL);
-}
-static void drawSkillPanel(void){
-  fill(3,25,91,104,RGB(246,248,252));outline(3,25,91,104,C_GREY);
-  for(int i=0;i<8;i++){int y=28+i*12;text(skillNames[i],6,y,C_DARK,RGB(246,248,252));bar(62,y+2,27,6,player.skill[i],7,C_BLUE);}
-}
-static void drawScoreboard(void){
-  fill(237,74,80,56,RGB(246,248,252));outline(237,74,80,56,RGB(170,183,201));text("TOP TANKS",243,78,C_DARK,RGB(246,248,252));
-  for(int i=0;i<4;i++){int best=-1;for(int j=0;j<BOT_COUNT;j++)if(bots[j].alive&&(best<0||bots[j].score>bots[best].score))best=j;
-    if(best>=0){char b[16];snprintf(b,sizeof(b),"BOT %02d",best+1);text(b,243,91+i*9,teamColor(bots[best].team),RGB(246,248,252));}
-  }
+  rect(0,0,SW,17,PANEL);label("SHAPE ARENA",5,3,CYAN,PANEL);
+  char b[30];snprintf(b,sizeof(b),"LV %02d  %s",player.level,roleNames[player.role]);label(b,102,3,WHITE,PANEL);
+  label(modeNames[mode],250,3,MUTED,PANEL);
+  rect(0,218,SW,22,PANEL);label("XP",5,225,MUTED,PANEL);bar(22,224,91,8,player.xp,xpNeed(player.level),YELLOW);
+  label("PTS",121,225,MUTED,PANEL);snprintf(b,sizeof(b),"%02d",player.points);label(b,145,225,WHITE,PANEL);
+  snprintf(b,sizeof(b),"SCORE %d",player.score);label(b,190,225,WHITE,PANEL);
 }
 static void drawArena(void){
-  fill(0,0,SW,SH,C_BG);int cx=clampi(player.x-SW/2,0,WORLD-SW),cy=clampi(player.y-105,0,WORLD-210);
-  for(int x=-(cx%24);x<SW;x+=24)fill(x,17,1,201,C_GRID);
-  for(int y=17-(cy%24);y<218;y+=24)fill(0,y,SW,1,C_GRID);
-  if(mode==MODE_MAZE){for(int x=150-(cx%190);x<SW;x+=190){fill(x,42,8,48,C_DARK);fill(x,132,8,55,C_DARK);}}
+  rect(0,0,SW,SH,BG);
+  int cx=clampi(player.x-SW/2,0,WORLD-SW),cy=clampi(player.y-105,0,WORLD-210);
+  for(int x=-(cx%24);x<SW;x+=24)rect(x,18,1,199,GRID);
+  for(int y=18-(cy%24);y<218;y+=24)rect(0,y,SW,1,GRID);
+  if(mode==MODE_MAZE){for(int x=130-(cx%180);x<SW;x+=180){rect(x,42,7,55,LINE);rect(x,135,7,52,LINE);}}
+  if(mode==MODE_CONTROL){int zx=WORLD/2-cx,zy=WORLD/2-cy;outline(zx-20,zy-20,41,41,zoneOwner==0?GREEN:LINE);rect(zx-2,zy-2,5,5,YELLOW);}
   for(int i=0;i<SHAPE_COUNT;i++)drawShape(&shapes[i],cx,cy);
-  for(int i=0;i<BOT_COUNT;i++)if(bots[i].alive)drawTank(&bots[i],bots[i].x-cx,bots[i].y-cy,false);
-  for(int i=0;i<BULLET_COUNT;i++)if(bullets[i].active){int x=bullets[i].x-cx,y=bullets[i].y-cy;fill(x-2,y-2,5,5,bullets[i].owner<0?C_BLUE:C_RED);}
-  drawTank(&player,player.x-cx,player.y-cy,true);drawMinimap();drawSkillPanel();drawHud();drawScoreboard();
+  for(int i=0;i<BOT_COUNT;i++)if(bots[i].alive)drawActor(&bots[i],bots[i].x-cx,bots[i].y-cy,false);
+  drawActor(&player,player.x-cx,player.y-cy,true);
+  drawMiniMap();drawStats();drawTop();drawHud();
 }
-static void drawTitle(void){
-  fill(0,0,SW,SH,C_BG);for(int x=0;x<SW;x+=22)fill(x,0,1,SH,C_GRID);for(int y=0;y<SH;y+=22)fill(0,y,SW,1,C_GRID);
-  bigText("DIEP.IO",106,28,C_BLUE,C_BG);text("NUMWORKS ARENA EDITION",79,55,C_DARK,C_BG);
-  for(int i=0;i<6;i++){int x=36+i*49;Color c=i%3==0?C_YELLOW:(i%3==1?C_RED:C_PURPLE);fill(x-6,102,14,14,C_DARK);fill(x-5,103,12,12,c);}
-  text("MODE",28,137,C_DARK,C_BG);text(modeNames[menuMode],86,137,C_BLUE,C_BG);
-  text("<  LEFT / RIGHT  >",88,153,C_GREY,C_BG);
-  fill(74,178,172,29,C_BLUE);text("OK  -  PLAY",123,188,C_WHITE,C_BLUE);
-  text("ARROWS MOVE  |  SHIFT AUTO",72,215,C_DARK,C_BG);
-}
-static void drawClass(void){
-  fill(0,0,SW,SH,C_BG);bigText("LEVEL UP!",104,22,C_BLUE,C_BG);
-  char b[32];snprintf(b,sizeof(b),"LEVEL %d - CHOOSE CLASS",pendingClass);text(b,72,50,C_DARK,C_BG);
-  for(int i=0;i<3;i++){int idx=(player.cls+i+1)%CLS_COUNT;fill(24,78+i*43,272,34,RGB(249,250,253));outline(24,78+i*43,272,34,C_GREY);char n[32];snprintf(n,sizeof(n),"%d  %s",i+1,classNames[idx]);text(n,36,90+i*43,C_BLUE,RGB(249,250,253));}
-  text("PRESS 1, 2 OR 3",100,218,C_DARK,C_BG);
+static void drawMenu(void){
+  rect(0,0,SW,SH,BG);
+  for(int x=0;x<SW;x+=24)rect(x,0,1,SH,GRID);
+  for(int y=0;y<SH;y+=24)rect(0,y,SW,1,GRID);
+  heading("SHAPE ARENA",72,26,CYAN,BG);label("ULTIMATE  /  NUMWORKS EDITION",65,53,MUTED,BG);
+  for(int i=0;i<8;i++){int x=35+(i%4)*82,y=91+(i/4)*34;Color c=i%4==0?YELLOW:(i%4==1?RED:(i%4==2?PURPLE:CYAN));rect(x,y,13,13,c);rect(x+3,y+3,7,7,WHITE);}
+  label("SELECT MODE",111,157,MUTED,BG);
+  rect(54,174,212,27,PANEL);outline(54,174,212,27,BLUE);label(modeNames[menuMode],103,183,WHITE,PANEL);
+  label("<  LEFT / RIGHT  >",95,207,MUTED,BG);label("OK PLAY   |   BACK MENU",81,225,CYAN,BG);
 }
 static void drawPause(void){
-  drawArena();fill(65,75,190,88,C_PANEL);outline(65,75,190,88,C_WHITE);bigText("PAUSED",126,87,C_YELLOW,C_PANEL);text("OK  RESUME",119,117,C_WHITE,C_PANEL);text("BACK  MENU",119,137,C_WHITE,C_PANEL);
+  drawArena();rect(66,75,188,82,PANEL);outline(66,75,188,82,CYAN);
+  heading("PAUSED",121,88,CYAN,PANEL);label("OK  RESUME",119,119,WHITE,PANEL);label("BACK  MENU",119,138,MUTED,PANEL);
 }
-static void drawDead(void){
-  fill(0,0,SW,SH,C_BG);bigText("TANK DESTROYED",66,40,C_RED,C_BG);
-  char b[32];snprintf(b,sizeof(b),"SCORE : %d",bestScore);text(b,112,86,C_DARK,C_BG);
-  snprintf(b,sizeof(b),"LEVEL : %d",deathLevel);text(b,120,105,C_DARK,C_BG);
-  text("OK  -  RESPAWN",101,154,C_BLUE,C_BG);text("BACK  -  MENU",106,177,C_DARK,C_BG);
+static void drawOver(void){
+  rect(0,0,SW,SH,BG);heading("SESSION COMPLETE",66,43,CYAN,BG);
+  char b[32];snprintf(b,sizeof(b),"SCORE  %d",player.score);label(b,119,92,WHITE,BG);
+  snprintf(b,sizeof(b),"LEVEL  %d",player.level);label(b,123,111,WHITE,BG);
+  snprintf(b,sizeof(b),"SHAPES  %d",captured);label(b,116,130,WHITE,BG);
+  label("OK  PLAY AGAIN",102,171,CYAN,BG);label("BACK  MENU",111,193,MUTED,BG);
 }
-static void upgrade(int i){if(player.points>0&&player.skill[i]<7){player.skill[i]++;player.points--;if(i==1){player.maxhp=maxHp();player.hp=player.maxhp;}}}
-static void chooseClass(int n){int idx=(player.cls+n+1)%CLS_COUNT;player.cls=idx;player.hp=player.maxhp;scene=SC_PLAY;}
-static void tickGame(eadk_keyboard_state_t k){
-  int dx=0,dy=0;
-  if(eadk_keyboard_key_down(k,eadk_key_left)){dx=-moveSpeed();aimX=-1;aimY=0;}
-  if(eadk_keyboard_key_down(k,eadk_key_right)){dx=moveSpeed();aimX=1;aimY=0;}
-  if(eadk_keyboard_key_down(k,eadk_key_up)){dy=-moveSpeed();aimX=0;aimY=-1;}
-  if(eadk_keyboard_key_down(k,eadk_key_down)){dy=moveSpeed();aimX=0;aimY=1;}
-  player.x=clampi(player.x+dx,10,WORLD-10);player.y=clampi(player.y+dy,10,WORLD-10);
-  if(eadk_keyboard_key_down(k,eadk_key_shift)&&!wasShift)autoFire=!autoFire;wasShift=eadk_keyboard_key_down(k,eadk_key_shift);
-  if(eadk_keyboard_key_down(k,eadk_key_alpha)&&!wasAlpha)autoSpin=!autoSpin;wasAlpha=eadk_keyboard_key_down(k,eadk_key_alpha);
-  if(player.cooldown>0)player.cooldown--;
-  if((autoFire||eadk_keyboard_key_down(k,eadk_key_ok))&&player.cooldown==0){shootPlayer();player.cooldown=reloadRate();}
-  if(eadk_keyboard_key_down(k,eadk_key_one))upgrade(0);if(eadk_keyboard_key_down(k,eadk_key_two))upgrade(1);
-  if(eadk_keyboard_key_down(k,eadk_key_three))upgrade(2);if(eadk_keyboard_key_down(k,eadk_key_four))upgrade(3);
-  if(eadk_keyboard_key_down(k,eadk_key_five))upgrade(4);if(eadk_keyboard_key_down(k,eadk_key_six))upgrade(5);
-  if(eadk_keyboard_key_down(k,eadk_key_seven))upgrade(6);if(eadk_keyboard_key_down(k,eadk_key_eight))upgrade(7);
-  updateBots();updateBullets();frameNo++;
-  if(frameNo%50==0){matchSeconds++;if(player.hp<player.maxhp&&player.skill[0]>0)player.hp=clampi(player.hp+player.skill[0],0,player.maxhp);}
+static void drawLevel(void){
+  rect(0,0,SW,SH,BG);heading("NEW EVOLUTION",79,23,CYAN,BG);
+  char b[32];snprintf(b,sizeof(b),"LEVEL %d - CHOOSE ROLE",pendingLevel);label(b,78,52,WHITE,BG);
+  for(int i=0;i<3;i++){int idx=(player.role+i+1)%ROLE_COUNT;rect(31,79+i*39,258,30,PANEL);outline(31,79+i*39,258,30,LINE);char n[24];snprintf(n,sizeof(n),"%d   %s",i+1,roleNames[idx]);label(n,49,89+i*39,CYAN,PANEL);}
+  label("PRESS 1, 2 OR 3",104,213,MUTED,BG);
 }
+static void chooseRole(int n){player.role=(player.role+n+1)%ROLE_COUNT;scene=SC_GAME;}
 int main(int argc,char*argv[]){
-  (void)argc;(void)argv;scene=SC_TITLE;
+  (void)argc;(void)argv;lastKeys=0;scene=SC_MENU;
   for(;;){
     eadk_keyboard_state_t k=eadk_keyboard_scan();
-    if(scene==SC_TITLE){
-      if(eadk_keyboard_key_down(k,eadk_key_left))menuMode=(menuMode+MODE_COUNT-1)%MODE_COUNT;
-      if(eadk_keyboard_key_down(k,eadk_key_right))menuMode=(menuMode+1)%MODE_COUNT;
-      if(eadk_keyboard_key_down(k,eadk_key_ok)){mode=menuMode;resetGame();}
-      drawTitle();
-    }else if(scene==SC_PLAY){
-      if(eadk_keyboard_key_down(k,eadk_key_back))scene=SC_PAUSE;
-      else {tickGame(k);if(scene==SC_PLAY)drawArena();}
+    if(scene==SC_MENU){
+      if(pressed(k,eadk_key_left))menuMode=(menuMode+MODE_COUNT-1)%MODE_COUNT;
+      if(pressed(k,eadk_key_right))menuMode=(menuMode+1)%MODE_COUNT;
+      if(pressed(k,eadk_key_ok)){mode=menuMode;resetGame();}
+      drawMenu();
+    }else if(scene==SC_GAME){
+      if(pressed(k,eadk_key_back))scene=SC_PAUSE;
+      else {updateGame(k);if(scene==SC_GAME)drawArena();}
     }else if(scene==SC_PAUSE){
-      drawPause();if(eadk_keyboard_key_down(k,eadk_key_ok))scene=SC_PLAY;
-      if(eadk_keyboard_key_down(k,eadk_key_back))scene=SC_TITLE;
-    }else if(scene==SC_DEAD){
-      drawDead();if(eadk_keyboard_key_down(k,eadk_key_ok)){int keep=deathLevel/2;resetGame();player.level=keep>1?keep:1;}
-      if(eadk_keyboard_key_down(k,eadk_key_back))scene=SC_TITLE;
-    }else if(scene==SC_CLASS){
-      drawClass();if(eadk_keyboard_key_down(k,eadk_key_one))chooseClass(0);
-      if(eadk_keyboard_key_down(k,eadk_key_two))chooseClass(1);
-      if(eadk_keyboard_key_down(k,eadk_key_three))chooseClass(2);
+      drawPause();if(pressed(k,eadk_key_ok))scene=SC_GAME;if(pressed(k,eadk_key_back))scene=SC_MENU;
+    }else if(scene==SC_OVER){
+      drawOver();if(pressed(k,eadk_key_ok))resetGame();if(pressed(k,eadk_key_back))scene=SC_MENU;
+    }else if(scene==SC_LEVEL){
+      drawLevel();if(pressed(k,eadk_key_one))chooseRole(0);if(pressed(k,eadk_key_two))chooseRole(1);if(pressed(k,eadk_key_three))chooseRole(2);
     }
-    eadk_timing_msleep(20);
+    lastKeys=(int)k;
+    eadk_timing_msleep(FRAME_MS);
   }
   return 0;
 }
