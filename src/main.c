@@ -53,8 +53,9 @@ typedef struct {
 static Actor player, bots[BOT_COUNT];
 static Shape shapes[SHAPE_COUNT];
 static int scene=SC_MENU, mode=MODE_FREE, menuMode=0;
-static int frameNo=0, elapsed=0, captured=0, bestScore=0;
-static int pendingLevel=0, menuSelection=0, lastKeys=0;
+static int frameNo=0, captured=0;
+static int pendingLevel=0;
+static uint64_t lastKeys=0;
 static uint32_t rng=0x9E3779B9u;
 static int zoneOwner=-1, zoneProgress=0;
 static const char *modeNames[MODE_COUNT]={"FREE ARENA","DUO TEAMS","SQUADS","ZONE RUSH","MAZE RUN","ZEN FARM"};
@@ -68,7 +69,7 @@ static int abs_i(int v){return v<0?-v:v;}
 static int sign_i(int v){return v<0?-1:(v>0?1:0);}
 static int dist2(int x,int y,int a,int b){int dx=x-a,dy=y-b;return dx*dx+dy*dy;}
 static bool down(eadk_keyboard_state_t k,eadk_key_t key){return eadk_keyboard_key_down(k,key);}
-static bool pressed(eadk_keyboard_state_t k,eadk_key_t key){return down(k,key)&&!(lastKeys&(1u<<(unsigned)key));}
+static bool pressed(eadk_keyboard_state_t k,eadk_key_t key){return down(k,key)&&!(lastKeys&((uint64_t)1<<(unsigned)key));}
 static Color teamColor(int t){return teamColors[t&3];}
 
 static void rect(int x,int y,int w,int h,Color c){
@@ -185,7 +186,7 @@ static void updateGame(eadk_keyboard_state_t k){
   if(pressed(k,eadk_key_seven)&&player.points>0&&player.skill[6]<7){player.skill[6]++;player.points--;}
   if(pressed(k,eadk_key_eight)&&player.points>0&&player.skill[7]<7){player.skill[7]++;player.points--;}
   updateBots();updateShapes();updateZone();frameNo++;
-  if(frameNo%50==0){elapsed++;if(player.skill[4]>0&&player.streak>0)player.streak=clampi(player.streak+1,0,99);}
+  if(frameNo%50==0&&player.skill[4]>0&&player.streak>0)player.streak=clampi(player.streak+1,0,99);
 }
 static void drawShape(const Shape*s,int cx,int cy){
   if(!s->active)return;int x=s->x-cx,y=s->y-cy;if(x<-12||x>SW+12||y<18||y>SH-24)return;
@@ -289,7 +290,7 @@ int main(int argc,char*argv[]){
     }else if(scene==SC_LEVEL){
       drawLevel();if(pressed(k,eadk_key_one))chooseRole(0);if(pressed(k,eadk_key_two))chooseRole(1);if(pressed(k,eadk_key_three))chooseRole(2);
     }
-    lastKeys=(int)k;
+    lastKeys=k;
     eadk_timing_msleep(FRAME_MS);
   }
   return 0;
