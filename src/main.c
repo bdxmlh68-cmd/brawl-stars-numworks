@@ -74,7 +74,8 @@ static Color teamColor(int t){return teamColors[t&3];}
 
 static void rect(int x,int y,int w,int h,Color c){
   if(x<0){w+=x;x=0;} if(y<0){h+=y;y=0;}
-  if(x+w>SW)w=SW-x; if(y+h>SH)h=SH-y;
+  if(x+w>SW)w=SW-x;
+  if(y+h>SH)h=SH-y;
   if(w>0&&h>0)eadk_display_push_rect_uniform((eadk_rect_t){(uint16_t)x,(uint16_t)y,(uint16_t)w,(uint16_t)h},c);
 }
 static void outline(int x,int y,int w,int h,Color c){rect(x,y,w,1,c);rect(x,y+h-1,w,1,c);rect(x,y,1,h,c);rect(x+w-1,y,1,h,c);}
@@ -115,7 +116,7 @@ static void resetGame(void){
   memset(&player,0,sizeof(player));player.x=WORLD/2;player.y=WORLD/2;player.level=1;player.alive=1;player.role=ROLE_RUNNER;player.team=0;
   for(int i=0;i<BOT_COUNT;i++)spawnBot(i);
   for(int i=0;i<SHAPE_COUNT;i++)spawnShape(i);
-  frameNo=0;elapsed=0;captured=0;zoneOwner=-1;zoneProgress=0;scene=SC_GAME;
+  frameNo=0;captured=0;zoneOwner=-1;zoneProgress=0;scene=SC_GAME;
 }
 static void moveActor(Actor*a,int dx,int dy,int maxSpeed){
   a->vx=(a->vx*3+dx*maxSpeed)/4;a->vy=(a->vy*3+dy*maxSpeed)/4;
@@ -189,7 +190,9 @@ static void updateGame(eadk_keyboard_state_t k){
   if(frameNo%50==0&&player.skill[4]>0&&player.streak>0)player.streak=clampi(player.streak+1,0,99);
 }
 static void drawShape(const Shape*s,int cx,int cy){
-  if(!s->active)return;int x=s->x-cx,y=s->y-cy;if(x<-12||x>SW+12||y<18||y>SH-24)return;
+  if(!s->active)return;
+  int x=s->x-cx,y=s->y-cy;
+  if(x<-12||x>SW+12||y<18||y>SH-24)return;
   Color c=s->type==SH_RARE?CYAN:(s->type==SH_PENTAGON?PURPLE:(s->type==SH_TRIANGLE?RED:YELLOW));
   int pulse=(s->phase/10)&1;
   if(s->type==SH_SQUARE){rect(x-5,y-5,11,11,c);rect(x-3,y-3,7,7,WHITE);}
