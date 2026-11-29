@@ -1,7 +1,7 @@
 Q ?= @
 CC = arm-none-eabi-gcc
 BUILD_DIR = target
-NWLINK = npx --yes nwlink@0.0.16
+NWLINK = npx --yes -- nwlink@0.0.15
 
 .PHONY: all build clean
 all: build
