@@ -10,7 +10,7 @@
  * frame, then sleep for a fixed 20 ms cadence. No partial-frame flashing.
  */
 
-const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "Shape Arena";
+const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "";
 const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
 
 #define SW 320
