@@ -2,43 +2,35 @@
 
 Dernière mise à jour : 2026-11-29
 
-## Cible
-- NumWorks N0120, écran 320×240, Epsilon 26.4.x
-- C++ natif / EADK, export NWA via nwlink
-- Projet séparé sur la branche `diep-io-numworks` ; la branche Brawl Stars n'est pas remplacée.
+## Cible et format
+- NumWorks N0120, écran 320×240, Epsilon 26.4.x.
+- Portage en C natif avec l'API EADK (src/main.c) pour correspondre au format de projet attendu par Aelyx.
+- Icône : src/icon.png.
+- Branche isolée : diep-io-numworks ; la branche Brawl Stars n'est pas remplacée.
+- ZIP à importer : racine contenant src/main.c, src/icon.png et Makefile.
 
-## Jalon 1 — prototype d'arène
+## Intégré dans le code
+- Menu avec sélection FFA, 2 Teams, 4 Teams, Domination, Maze et Sandbox.
+- Arène 1200×1200 avec caméra et grille.
+- 12 bots, plusieurs comportements simples, tirs, équipes et réapparition.
+- Carrés, triangles, pentagones, polygones verts et Alpha Pentagon avec PV et XP.
+- Progression XP/niveaux jusqu'à 45, points de statistiques et huit améliorations.
+- Écran de choix de classe aux niveaux 15, 30 et 45 ; classes provisoires Twin, Sniper, Machine Gun, Triple Shot, Destroyer, Overseer et Trapper.
+- HUD, mini-carte simplifiée, barres PV/XP, panneau de statistiques, classement indicatif, pause et écran de mort.
 
-| Fonction | État |
-|---|---|
-| Application renommée Diep.io | Intégré, compilation à vérifier |
-| Arène top-down avec caméra qui suit le tank | Intégré |
-| Grille et monde plus grand que l'écran | Intégré |
-| Tank joueur et canons vectoriels | Intégré |
-| Tirs et collisions | Intégré |
-| Carrés, triangles, pentagones avec PV et XP | Intégré |
-| 8 bots de base, déplacement et tirs | Intégré |
-| XP, niveaux et points de statistiques | Intégré |
-| 8 statistiques améliorables au clavier 1–8 | Intégré |
-| HUD : PV, XP, niveau, score, statistiques | Intégré |
-| Pause et écran de mort / réapparition | Intégré |
-| Compilation NWA | NON VALIDÉE |
-| Test sur émulateur ou N0120 physique | NON FAIT |
+## À valider
+- Compilation Aelyx et production d'un vrai .nwa.
+- Compilation GitHub Actions avec le nouveau Makefile C.
+- Installation et test sur une NumWorks N0120.
+- Fluidité, consommation mémoire et stabilité sur calculatrice.
 
-## Pas encore implémenté
-- Modes 2 Teams, 4 Teams, Domination, Tag, Maze et Sandbox (seul le socle FFA existe).
-- Arbre complet des classes et choix d'évolution aux niveaux 15, 30 et 45.
-- Classes avancées, drones, mines, pièges, tourelles et capacités spécifiques.
-- Boss, Crashers, polygones verts rares et Alpha Pentagon.
-- Vraie minimap et classement Top 10 basé sur les scores.
-- Sauvegarde persistante, pseudo, paramètres et sons.
-- Réapparition fidèle avec conservation du niveau.
+## Pas encore complet
+- Règles réelles des modes 2 Teams, 4 Teams, Domination, Tag, Maze et Sandbox.
+- Arbre complet des classes et toutes les branches avancées.
+- Drones, mines, pièges, tourelles et capacités de classe spécifiques.
+- Boss, Crashers et événements de carte.
+- Classement Top 10 réel, pseudo et paramètres.
+- Réapparition fidèle avec sauvegarde complète de la progression.
+- Optimisations de rendu et tests de performance.
 
-## Contrôles actuels
-- Flèches : déplacement et direction de tir (8 directions non simultanées).
-- OK : tir (tir automatique activé par défaut).
-- SHIFT : bascule du tir automatique (à vérifier et corriger si le maintien provoque plusieurs bascules).
-- 1 à 8 : investir les points dans les statistiques.
-- BACK : pause / retour.
-
-Ne jamais présenter le jeu comme terminé avant compilation réussie et test réel. Les fonctionnalités non implémentées restent explicitement listées.
+Ne pas annoncer la compilation ou les tests matériels comme réussis avant d'avoir observé leurs résultats.
