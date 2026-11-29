@@ -50,6 +50,7 @@ $(BUILD_DIR)/arena-brawl.nwa: $(call object_for,$(src)) $(BUILD_DIR)/icon.o
 
 $(addprefix $(BUILD_DIR)/,%.o): %.cpp | $(BUILD_DIR)
 	@echo "CXX     $^"
+	$(Q) mkdir -p $(dir $@)
 	$(Q) $(CXX) $(CPPFLAGS) -c $^ -o $@
 
 $(BUILD_DIR)/icon.o: src/icon.png
