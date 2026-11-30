@@ -97,12 +97,12 @@ static int classChoices(int out[3]){
   static const int tree[C_COUNT][3]={
     {C_TWIN,C_SNIPER,C_MACHINE},
     {C_TRIPLE,C_QUAD,C_FLANK},
-    {C_ASSASSIN,C_HUNTER,C_OVERSEER},
+    {C_ASSASSIN,C_HUNTER,C_TRAPPER},
     {C_GUNNER,C_DESTROYER,C_HUNTER},
     {C_BOOSTER,C_FIGHTER,C_OCTO},
     {C_TRIPLET,C_PENTA,C_OCTO},
     {C_ANNIHILATOR,C_GUNNER,C_BOOSTER},
-    {C_OVERSEER,C_HUNTER,C_OCTO},
+    {C_OVERLORD,C_NECROMANCER,C_FACTORY},
     {C_PENTA,C_FIGHTER,C_BOOSTER},
     {C_OCTO,C_PENTA,C_TRIPLET},
     {C_ASSASSIN,C_HUNTER,C_ANNIHILATOR},
@@ -232,9 +232,6 @@ static void shootTank(Tank*t,int owner,int dx,int dy){
   }else if(t->cls==C_TRAPPER){
     if(owner>=0)deployTrap(t->x+dx*18/norm,t->y+dy*18/norm,t->team);
     addBullet(x,y,vx/2,vy/2,owner,t->team,dmg,pen);
-  }else if(t->cls==C_TRAPPER){
-    if(owner>=0)deployTrap(t->x+dx*18/norm,t->y+dy*18/norm,t->team);
-    addBullet(x,y,vx/2,vy/2,owner,t->team,dmg,pen);
   }else if(t->cls==C_ASSASSIN||t->cls==C_HUNTER){addBullet(x,y,vx*2,vy*2,owner,t->team,dmg+5,pen+1);}
   else if(t->cls==C_GUNNER){addBullet(x,y,vx,vy,owner,t->team,dmg,pen);addBullet(x-vy*2,y+vx*2,vx,vy,owner,t->team,dmg,pen);}
   else addBullet(x,y,vx,vy,owner,t->team,dmg,pen);
@@ -349,7 +346,8 @@ static void updateBoss(void){
   if(!boss.active){if(frameNo>0&&frameNo%1800==0){boss.active=1;boss.x=clampi(player.x+260,80,WORLD-80);boss.y=clampi(player.y-180,80,WORLD-80);boss.maxhp=boss.hp=900;boss.phase=0;boss.fire=30;boss.flash=0;}return;}
   if(boss.flash>0)boss.flash--;
   int dx=player.x-boss.x,dy=player.y-boss.y,n=absi(dx)+absi(dy);if(n>0){boss.x=clampi(boss.x+signi(dx)*2,30,WORLD-30);boss.y=clampi(boss.y+signi(dy)*2,30,WORLD-30);}
-  if(boss.fire>0)boss.fire--;else{boss.fire=boss.hp<boss.maxhp/2?18:28;int vx=signi(dx)*5,vy=signi(dy)*5;for(int a=-1;a<=1;a++)addBullet(boss.x,boss.y,vx+a,vy-a,-(BOT_N+1),3,10,2);}
+  if(boss.hp<boss.maxhp/3)boss.phase=2;else if(boss.hp<boss.maxhp*2/3)boss.phase=1;else boss.phase=0;
+  if(boss.fire>0)boss.fire--;else{boss.fire=boss.phase==2?13:(boss.phase==1?19:28);int vx=signi(dx)*5,vy=signi(dy)*5;if(boss.phase==2){for(int a=-2;a<=2;a++)addBullet(boss.x,boss.y,vx+a*2,vy-a*2,-(BOT_N+1),3,11,2);}else{for(int a=-1;a<=1;a++)addBullet(boss.x,boss.y,vx+a,vy-a,-(BOT_N+1),3,10,2);}}
   if(dist2(player.x,player.y,boss.x,boss.y)<700)damagePlayer(3);
 }
 static void drawBoss(void){if(!boss.active)return;int x=boss.x-cameraX,y=boss.y-cameraY;if(x<-35||x>SW+35||y<18||y>218)return;rect(x-20,y-20,41,41,ORANGE);outline(x-22,y-22,45,45,YELLOW);rect(x-7,y-7,15,15,RED);bar(x-24,y-29,49,5,boss.hp,boss.maxhp,GREEN);}
@@ -540,7 +538,7 @@ static void drawOver(void){
   rect(0,0,SW,SH,BG);heading("TANK DESTROYED",80,39,RED,BG);
   char b[32];snprintf(b,sizeof(b),"SCORE  %d",score);label(b,122,88,WHITE,BG);
   snprintf(b,sizeof(b),"LEVEL  %d",level);label(b,127,108,WHITE,BG);
-  snprintf(b,sizeof(b),"K:%d B:%d",kills,bossKills);label(b,122,130,CYAN,BG);snprintf(b,sizeof(b),"K:%d B:%d SH:%d",kills,bossKills,shapesDestroyed);label(b,105,136,CYAN,BG);label("OK : TRY AGAIN",105,162,CYAN,BG);label("BACK : MENU",112,185,MUTED,BG);
+  snprintf(b,sizeof(b),"K:%d B:%d",kills,bossKills);label(b,122,130,CYAN,BG);snprintf(b,sizeof(b),"K:%d B:%d SH:%d",kills,bossKills,shapesDestroyed);label(b,105,126,CYAN,BG);snprintf(b,sizeof(b),"TIRS:%d DMG:%d",shotsFired,damageDealt);label(b,101,142,WHITE,BG);label("OK : TRY AGAIN",105,174,CYAN,BG);label("BACK : MENU",112,195,MUTED,BG);
 }
 static void chooseClass(int n){int choices[3];classChoices(choices);cls=choices[n%3];player.cls=cls;if(cls==C_TRAPPER)deployTrap(player.x+30,player.y,player.team);if(cls==C_OVERSEER||cls==C_OVERLORD||cls==C_NECROMANCER||cls==C_FACTORY)for(int i=0;i<4;i++){drones[i].x=player.x+(i-1)*12;drones[i].y=player.y+(i%2?12:-12);drones[i].cooldown=5+i*4;}scene=SC_PLAY;}
 int main(int argc,char*argv[]){
