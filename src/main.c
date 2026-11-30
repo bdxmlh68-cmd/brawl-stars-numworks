@@ -387,10 +387,18 @@ static void updateContacts(void){
 }
 static void updateDomination(void){
   if(mode!=M_DOM)return;
-  int d=dist2(player.x,player.y,WORLD/2,WORLD/2);
-  if(d<19000){zone=clampi(zone+1,0,100);if(zone==100)zoneOwner=0;}
-  for(int i=0;i<BOT_N;i++)if(bots[i].alive&&dist2(bots[i].x,bots[i].y,WORLD/2,WORLD/2)<19000){zone=clampi(zone-1,0,100);if(zone==0)zoneOwner=bots[i].team;}
-  if(zoneOwner==0&&frameNo%20==0)giveXP(2);
+  int present[4]={0,0,0,0},team=-1,teams=0;
+  if(player.alive&&dist2(player.x,player.y,WORLD/2,WORLD/2)<19000)present[player.team&3]++;
+  for(int i=0;i<BOT_N;i++)if(bots[i].alive&&dist2(bots[i].x,bots[i].y,WORLD/2,WORLD/2)<19000)present[bots[i].team&3]++;
+  for(int i=0;i<4;i++)if(present[i]){team=i;teams++;}
+  if(teams==1){
+    if(zoneOwner==team)zone=clampi(zone+1,0,100);
+    else{
+      zone=clampi(zone-2,0,100);
+      if(zone==0){zoneOwner=team;zone=1;}
+    }
+  }else if(teams==0&&zone>0)zone--;
+  if(zoneOwner==player.team&&frameNo%20==0)giveXP(2);
 }
 static void upgrade(int i){if(points>0&&stats[i]<7){stats[i]++;points--;if(i==S_MAXHP){maxhp+=20;hp+=20;}}}
 static void updateGame(eadk_keyboard_state_t k){
@@ -463,7 +471,7 @@ static void drawArena(void){
   for(int x=-(cameraX%24);x<SW;x+=24)rect(x,18,1,200,GRID);
   for(int y=18-(cameraY%24);y<218;y+=24)rect(0,y,SW,1,GRID);
   drawMazeWalls();
-  if(mode==M_DOM){int x=WORLD/2-cameraX,y=WORLD/2-cameraY;outline(x-22,y-22,45,45,zoneOwner==0?GREEN:LINE);bar(x-17,y+25,35,4,zone,100,CYAN);}
+  if(mode==M_DOM){int x=WORLD/2-cameraX,y=WORLD/2-cameraY;outline(x-22,y-22,45,45,zoneOwner>=0?teamColor(zoneOwner):LINE);bar(x-17,y+25,35,4,zone,100,CYAN);}
   for(int i=0;i<SHAPE_N;i++)drawShape(&shapes[i]);
   for(int i=0;i<BULLET_N;i++)drawBullet(&bullets[i]);
   for(int i=0;i<BOT_N;i++)drawTank(&bots[i],false);
