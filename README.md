@@ -15,8 +15,11 @@ Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des table
 - Évolutions proposées aux niveaux 15, 30 et 45.
 - Huit statistiques améliorables avec les touches 1 à 8.
 - Projectiles avec vitesse, dégâts, durée de vie et pénétration.
-- Dix bots avec profils de déplacement, tirs, niveaux et réapparition.
+- Dix bots avec profils de comportement, niveaux variés, ciblage des adversaires, combats entre bots et réapparition.
+- IA capable de poursuivre, reculer, contourner et changer de cible selon la distance.
+- Projectiles des bots capables de toucher le joueur et les autres tanks ennemis.
 - Carrés, triangles, pentagones et Alpha Pentagon destructibles.
+- Labyrinthe avec murs fixes, ouvertures et collisions pour les tanks et projectiles.
 - XP, score, progression jusqu'au niveau 45, points de statistiques et choix de classe.
 - Dégâts au contact, recul, points de vie, régénération, invulnérabilité temporaire.
 - Mini-carte, HUD, barres de vie/XP, écran pause et écran de fin.
@@ -42,4 +45,4 @@ La compilation GitHub Actions et le test sur calculatrice doivent être vérifi�
 
 ## Limites connues
 
-Cette version est un jeu indépendant inspiré des mécaniques d'arène de Diep.io, pas une reproduction complète du jeu officiel. Les modes Domination et Maze ont une première implémentation simplifiée ; les équipes et les bots restent basiques. Les drones autonomes, pièges, boss, dominators avancés, arbre de classes complet, sauvegarde persistante et équilibrage approfondi restent à développer. Le comportement et les performances doivent encore être validés sur émulateur et sur une N0120 réelle.
+Cette version est un jeu indépendant inspiré des mécaniques d'arène de Diep.io, pas une reproduction complète du jeu officiel. Le mode Domination reste simplifié et l'équilibrage des équipes doit encore être affiné. Les bots disposent maintenant d'une IA de combat et peuvent s'affronter, mais leur comportement n'égale pas encore celui des joueurs en ligne. Les drones autonomes, pièges, boss, dominators avancés, arbre de classes complet, sauvegarde persistante et équilibrage approfondi restent à développer. Le comportement et les performances doivent encore être validés sur émulateur et sur une N0120 réelle.
