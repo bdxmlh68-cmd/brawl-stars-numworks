@@ -47,10 +47,12 @@ enum { SC_MENU, SC_PLAY, SC_PAUSE, SC_CLASS, SC_OVER };
 typedef struct { int x,y,hp,maxhp,type,active,respawn; } Shape;
 typedef struct { int x,y,vx,vy,hp,maxhp,team,level,score,alive,respawn,cls,ai,fire,flash; } Tank;
 typedef struct { int x,y,vx,vy,damage,life,owner,team,active,penetration; } Bullet;
+typedef struct { int x,y,cooldown; } Drone;
 
 static Tank player, bots[BOT_N];
 static Shape shapes[SHAPE_N];
 static Bullet bullets[BULLET_N];
+static Drone drones[4];
 static int scene=SC_MENU, mode=M_FFA, menuMode=0, frameNo=0;
 static int cls=C_BASIC, pendingClass=0, level=1, xp=0, score=0, points=0;
 static int stats[S_COUNT]={0}, hp=100, maxhp=100, invuln=0, streak=0;
@@ -136,7 +138,7 @@ static void spawnTank(Tank*t,int bot){
   t->maxhp=100+t->level*3;t->hp=t->maxhp;
 }
 static void resetGame(void){
-  memset(bullets,0,sizeof(bullets));memset(stats,0,sizeof(stats));
+  memset(bullets,0,sizeof(bullets));memset(drones,0,sizeof(drones));memset(stats,0,sizeof(stats));
   level=1;xp=score=points=streak=0;maxhp=100;hp=maxhp;invuln=0;cls=C_BASIC;
   spawnTank(&player,0);
   for(int i=0;i<BOT_N;i++)spawnTank(&bots[i],i+1);
@@ -175,6 +177,7 @@ static void shootTank(Tank*t,int owner,int dx,int dy){
   }else if(t->cls==C_DESTROYER){
     addBullet(x,y,vx*2,vy*2,owner,t->team,dmg*2,pen+2);
   }else if(t->cls==C_OVERSEER){
+    if(owner>=0)return;
     addBullet(x,y,vx,vy,owner,t->team,dmg/2,pen);
     addBullet(x-vy*3,y+vx*3,vx,vy,owner,t->team,dmg/2,pen);
   }else addBullet(x,y,vx,vy,owner,t->team,dmg,pen);
@@ -226,6 +229,40 @@ static void updateBots(void){
       else b->fire--;
     }else if(b->fire>0)b->fire--;
     if(b->hp<b->maxhp&&frameNo%35==0)b->hp++;
+  }
+}
+static void updateDrones(void){
+  static const int ox[4]={0,18,0,-18},oy[4]={-18,0,18,0};
+  if(cls!=C_OVERSEER)return;
+  for(int i=0;i<4;i++){
+    Drone*d=&drones[i];
+    int tx=player.x+ox[(i+frameNo/7)%4],ty=player.y+oy[(i+frameNo/7)%4];
+    int best=0x7fffffff,target=-1;
+    for(int j=0;j<BOT_N;j++)if(bots[j].alive&&hostileTeams(player.team,bots[j].team)){
+      int px=d->x?d->x:tx,py=d->y?d->y:ty;
+      int dist=dist2(px,py,bots[j].x,bots[j].y);
+      if(dist<best){best=dist;target=j;}
+    }
+    if(target>=0&&best<250000){
+      tx=bots[target].x;ty=bots[target].y;
+      int dx=tx-d->x,dy=ty-d->y,n=absi(dx)+absi(dy);
+      if(n>0){d->x+=dx*3/n;d->y+=dy*3/n;}
+      if(d->cooldown>0)d->cooldown--;
+      else{
+        addBullet(d->x,d->y,signi(dx)*4,signi(dy)*4,0,player.team,7+stats[S_DAMAGE],1+stats[S_PEN]/3);
+        d->cooldown=22-stats[S_RELOAD];if(d->cooldown<5)d->cooldown=5;
+      }
+    }else{
+      d->x+=(tx-d->x)/3;d->y+=(ty-d->y)/3;
+      if(d->cooldown>0)d->cooldown--;
+    }
+  }
+}
+static void drawDrones(void){
+  if(cls!=C_OVERSEER)return;
+  for(int i=0;i<4;i++){
+    int x=drones[i].x-cameraX,y=drones[i].y-cameraY;
+    if(x>=0&&x<SW&&y>=18&&y<218){rect(x-4,y-4,9,9,PURPLE);rect(x-2,y-2,5,5,WHITE);}
   }
 }
 static void updateShapes(void){
@@ -313,7 +350,7 @@ static void updateGame(eadk_keyboard_state_t k){
   if(pressed(k,eadk_key_seven))upgrade(6);
   if(pressed(k,eadk_key_eight))upgrade(7);
   if(pressed(k,eadk_key_shift))fireAuto=!fireAuto;
-  firePlayer(k);updateBots();updateShapes();updateBullets();updateContacts();updateDomination();
+  firePlayer(k);updateBots();updateDrones();updateShapes();updateBullets();updateContacts();updateDomination();
   if(frameNo%3==0&&mode!=M_SANDBOX){/* passive XP is deliberately slow */}
   frameNo++;
 }
@@ -374,7 +411,7 @@ static void drawArena(void){
   for(int i=0;i<SHAPE_N;i++)drawShape(&shapes[i]);
   for(int i=0;i<BULLET_N;i++)drawBullet(&bullets[i]);
   for(int i=0;i<BOT_N;i++)drawTank(&bots[i],false);
-  drawTank(&player,true);drawMini();drawStats();drawHud();
+  drawTank(&player,true);drawDrones();drawMini();drawStats();drawHud();
 }
 static void drawMenu(void){
   rect(0,0,SW,SH,BG);for(int x=0;x<SW;x+=24)rect(x,0,1,SH,GRID);for(int y=0;y<SH;y+=24)rect(0,y,SW,1,GRID);
