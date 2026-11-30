@@ -181,7 +181,7 @@ static void spawnTank(Tank*t,int bot){
   int roll=rnd(100);t->level=bot?(roll<25?1+rnd(6):(roll<85?7+rnd(14):21+rnd(15))):level;
   if(bot&&mode==M_HARDCORE)t->level=clampi(t->level+8,1,MAX_LEVEL);
   t->score=0;t->alive=1;t->respawn=0;
-  t->cls=bot?(bot-1)%C_COUNT:cls;t->ai=bot?bot%5:0;t->fire=rnd(30);t->flash=0;
+  t->cls=bot?rnd(C_COUNT):cls;t->ai=bot?bot%5:0;t->fire=rnd(30);t->flash=0;
   t->maxhp=100+t->level*3+(bot&&mode==M_HARDCORE?70:0);t->hp=t->maxhp;
 }
 static void resetGame(void){
@@ -279,6 +279,7 @@ static void updateBots(void){
   for(int i=0;i<BOT_N;i++){
     Tank*b=&bots[i];
     if(!b->alive){if(b->respawn>0)b->respawn--;else spawnTank(b,i+1);continue;}
+    if(b->flash>0)b->flash--;
     int tx=b->x,ty=b->y,best=0x7fffffff,target=-1;
     if(mode!=M_SANDBOX&&mode!=M_MAZE&&player.alive&&hostileTeams(b->team,player.team)){
       best=dist2(b->x,b->y,player.x,player.y);tx=player.x;ty=player.y;target=-1;
@@ -404,7 +405,7 @@ static void updateBullets(void){
       if(boss.active&&dist2(b->x,b->y,boss.x,boss.y)<900){boss.hp-=b->damage;b->penetration--;hit=true;if(boss.hp<=0){makeBurst(boss.x,boss.y,ORANGE);boss.active=0;bossKills++;giveXP(1200);score+=2500;}}
       for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||!hostileTeams(b->team,t->team))continue;
         if(dist2(b->x,b->y,t->x,t->y)<190){
-          t->hp-=b->damage;if(b->owner==0)damageDealt+=b->damage;b->penetration--;
+          t->hp-=b->damage;t->flash=5;if(b->owner==0)damageDealt+=b->damage;b->penetration--;
           if(t->hp<=0){makeBurst(t->x,t->y,teamColor(t->team));t->alive=0;t->respawn=45;giveXP(35+t->level*3);kills++;}
           hit=true;break;
         }
@@ -415,7 +416,7 @@ static void updateBullets(void){
       }
       for(int j=0;j<BOT_N&&!hit;j++){Tank*t=&bots[j];if(j==source||!t->alive||!hostileTeams(b->team,t->team))continue;
         if(dist2(b->x,b->y,t->x,t->y)<190){
-          t->hp-=b->damage;b->penetration--;
+          t->hp-=b->damage;t->flash=5;b->penetration--;
           if(t->hp<=0){t->alive=0;t->respawn=45;if(source>=0)botAward(source,45+t->level*4);}
           hit=true;break;
         }
@@ -525,7 +526,7 @@ static void drawTank(Tank*t,bool me){
   if(t->cls==C_OCTO||t->cls==C_PENTA){rect(x-11,y-2,5,4,LINE);rect(x+6,y-2,5,4,LINE);rect(x-2,y-11,4,5,LINE);rect(x-2,y+6,4,5,LINE);}
   /* layered chassis, center hub and team stripe */
   rect(x-10,y-10,21,21,DARK);rect(x-9,y-9,19,19,me?CYAN:WHITE);
-  rect(x-8,y-8,17,17,c);rect(x-6,y-6,13,13,WHITE);rect(x-5,y-5,11,11,c);
+  rect(x-8,y-8,17,17,t->flash>0?WHITE:c);rect(x-6,y-6,13,13,WHITE);rect(x-5,y-5,11,11,t->flash>0?c: c);
   rect(x-2,y-2,5,5,WHITE);rect(x-4,y-8,9,2,me?CYAN:WHITE);
   if(me){outline(x-12,y-12,25,25,invuln>0?CYAN:LINE);if(hp<maxhp/3)rect(x-14,y-14,3,3,RED);}
   else{bar(x-9,y-15,19,3,t->hp,t->maxhp,GREEN);rect(x-2,y+11,5,2,t->level>20?PURPLE:(t->level>10?YELLOW:MUTED));}
