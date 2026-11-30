@@ -285,7 +285,9 @@ static void updateBots(void){
       else {tx=180+(i%4)*430;ty=180+(i%3)*510;best=dist2(b->x,b->y,tx,ty);target=-2;}
     }
     int dx=tx-b->x,dy=ty-b->y;
-    if(b->ai==0&&best<150000){dx=-dx;dy=-dy;}
+    if(b->hp<b->maxhp/3&&target>=-1){dx=-dx;dy=-dy;}
+    else if((b->ai==0||b->cls==C_SNIPER||b->cls==C_PREDATOR)&&best<150000){dx=-dx;dy=-dy;}
+    else if((b->cls==C_DESTROYER||b->cls==C_ANNIHILATOR)&&best>65000){dx*=2;dy*=2;}
     if(b->ai==2){dx+=((frameNo+i*17)%90)-45;dy+=((frameNo*2+i*11)%90)-45;}
     if(b->ai==3&&best<90000){dx=tx-b->x;dy=ty-b->y;}
     int n=absi(dx)+absi(dy),mx=0,my=0;
@@ -379,7 +381,7 @@ static void updateBullets(void){
       for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||!hostileTeams(b->team,t->team))continue;
         if(dist2(b->x,b->y,t->x,t->y)<190){
           t->hp-=b->damage;if(b->owner==0)damageDealt+=b->damage;b->penetration--;
-          if(t->hp<=0){t->alive=0;t->respawn=45;giveXP(35+t->level*3);}
+          if(t->hp<=0){t->alive=0;t->respawn=45;giveXP(35+t->level*3);kills++;}
           hit=true;break;
         }
       }
@@ -524,8 +526,17 @@ static void drawMenu(void){
   label("BACK : EXIT",113,220,MUTED,BG);
 }
 static void drawPause(void){
-  drawArena();rect(66,75,188,82,PANEL);outline(66,75,188,82,CYAN);
-  heading("PAUSED",121,88,CYAN,PANEL);label("OK  RESUME",119,119,WHITE,PANEL);label("BACK  MENU",119,138,MUTED,PANEL);
+  drawArena();rect(35,25,250,190,PANEL);outline(35,25,250,190,CYAN);
+  heading("PAUSE / LEADERBOARD",78,34,CYAN,PANEL);
+  bool used[BOT_N+1]={false};char line[32];
+  for(int rank=0;rank<5;rank++){
+    int best=-1,bestScore=-1;
+    for(int j=0;j<=BOT_N;j++)if(!used[j]){int v=j==0?score:bots[j-1].score;if(v>bestScore){bestScore=v;best=j;}}
+    if(best<0)break;used[best]=true;
+    snprintf(line,sizeof(line),"%d. %s %d",rank+1,best==0?"YOU":"BOT",bestScore);
+    label(line,75,58+rank*20,best==0?CYAN:WHITE,PANEL);
+  }
+  label("OK : RESUME",112,169,GREEN,PANEL);label("BACK : MENU",112,190,MUTED,PANEL);
 }
 static void drawClass(void){
   rect(0,0,SW,SH,BG);heading("TANK EVOLUTION",82,20,CYAN,BG);
@@ -538,7 +549,7 @@ static void drawOver(void){
   rect(0,0,SW,SH,BG);heading("TANK DESTROYED",80,39,RED,BG);
   char b[32];snprintf(b,sizeof(b),"SCORE  %d",score);label(b,122,88,WHITE,BG);
   snprintf(b,sizeof(b),"LEVEL  %d",level);label(b,127,108,WHITE,BG);
-  snprintf(b,sizeof(b),"K:%d B:%d",kills,bossKills);label(b,122,130,CYAN,BG);snprintf(b,sizeof(b),"K:%d B:%d SH:%d",kills,bossKills,shapesDestroyed);label(b,105,126,CYAN,BG);snprintf(b,sizeof(b),"TIRS:%d DMG:%d",shotsFired,damageDealt);label(b,101,142,WHITE,BG);label("OK : TRY AGAIN",105,174,CYAN,BG);label("BACK : MENU",112,195,MUTED,BG);
+  snprintf(b,sizeof(b),"K:%d B:%d SH:%d",kills,bossKills,shapesDestroyed);label(b,105,126,CYAN,BG);snprintf(b,sizeof(b),"TIRS:%d DMG:%d",shotsFired,damageDealt);label(b,101,142,WHITE,BG);label("OK : TRY AGAIN",105,174,CYAN,BG);label("BACK : MENU",112,195,MUTED,BG);
 }
 static void chooseClass(int n){int choices[3];classChoices(choices);cls=choices[n%3];player.cls=cls;if(cls==C_TRAPPER)deployTrap(player.x+30,player.y,player.team);if(cls==C_OVERSEER||cls==C_OVERLORD||cls==C_NECROMANCER||cls==C_FACTORY)for(int i=0;i<4;i++){drones[i].x=player.x+(i-1)*12;drones[i].y=player.y+(i%2?12:-12);drones[i].cooldown=5+i*4;}scene=SC_PLAY;}
 int main(int argc,char*argv[]){
