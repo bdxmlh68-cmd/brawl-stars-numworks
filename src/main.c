@@ -87,6 +87,34 @@ static int classReload(int c){static const int r[C_COUNT]={13,15,28,5,14,15,36,1
 static int classSpeed(int c){static const int s[C_COUNT]={6,6,5,6,6,5,4,5,5};return s[c];}
 static int teamCount(void){return mode==M_DUO?2:((mode==M_SQUAD||mode==M_DOM)?4:1);}
 static bool isFriendly(int t){return mode!=M_FFA&&mode!=M_MAZE&&mode!=M_SANDBOX&&t==player.team;}
+static bool hostileTeams(int a,int b){return mode==M_FFA||mode==M_MAZE||mode==M_SANDBOX||a!=b;}
+static int mazeGapV(int wall){return 150+(wall*173)%1450;}
+static int mazeGapH(int wall){return 140+(wall*239)%1520;}
+static bool mazeBlocked(int x,int y,int radius){
+  if(mode!=M_MAZE)return false;
+  for(int wx=300;wx<WORLD;wx+=300){
+    int gap=mazeGapV(wx/300);
+    if(absi(x-wx)<radius+8 && (y<gap-65||y>gap+65))return true;
+  }
+  for(int wy=300;wy<WORLD;wy+=300){
+    int gap=mazeGapH(wy/300);
+    if(absi(y-wy)<radius+8 && (x<gap-65||x>gap+65))return true;
+  }
+  return false;
+}
+static void drawMazeWalls(void){
+  if(mode!=M_MAZE)return;
+  for(int wx=300;wx<WORLD;wx+=300){
+    int sx=wx-cameraX,g=mazeGapV(wx/300)-cameraY;
+    rect(sx-8,18,16,g-65-18,LINE);
+    rect(sx-8,g+65,16,218-(g+65),LINE);
+  }
+  for(int wy=300;wy<WORLD;wy+=300){
+    int sy=wy-cameraY,g=mazeGapH(wy/300)-cameraX;
+    rect(0,sy-8,g-65,16,LINE);
+    rect(g+65,sy-8,SW-(g+65),16,LINE);
+  }
+}
 static void giveXP(int v){
   xp+=v;score+=v;
   while(level<MAX_LEVEL&&xp>=xpNeed(level)){
@@ -118,7 +146,9 @@ static void resetGame(void){
 static void moveTank(Tank*t,int dx,int dy,int speed){
   if(dx&&dy){dx=dx*3/4;dy=dy*3/4;}
   t->vx=(t->vx*2+dx*speed)/3;t->vy=(t->vy*2+dy*speed)/3;
-  t->x=clampi(t->x+t->vx,12,WORLD-12);t->y=clampi(t->y+t->vy,12,WORLD-12);
+  int nx=clampi(t->x+t->vx,12,WORLD-12),ny=clampi(t->y+t->vy,12,WORLD-12);
+  if(!mazeBlocked(nx,t->y,10))t->x=nx;else t->vx=0;
+  if(!mazeBlocked(t->x,ny,10))t->y=ny;else t->vy=0;
 }
 static void addBullet(int x,int y,int vx,int vy,int owner,int team,int dmg,int pen){
   for(int i=0;i<BULLET_N;i++)if(!bullets[i].active){
@@ -168,22 +198,34 @@ static void damagePlayer(int dmg){
 }
 static void updateBots(void){
   for(int i=0;i<BOT_N;i++){
-    Tank*b=&bots[i];if(!b->alive){if(b->respawn>0)b->respawn--;else spawnTank(b,i+1);continue;}
-    int tx=player.x,ty=player.y,d=dist2(b->x,b->y,tx,ty);
-    if(mode==M_SANDBOX||mode==M_MAZE||d>210000){tx=WORLD/2+(i%3)*130;ty=WORLD/2+(i%4)*110;}
+    Tank*b=&bots[i];
+    if(!b->alive){if(b->respawn>0)b->respawn--;else spawnTank(b,i+1);continue;}
+    int tx=b->x,ty=b->y,best=0x7fffffff,target=-1;
+    if(mode!=M_SANDBOX&&mode!=M_MAZE&&player.alive&&hostileTeams(b->team,player.team)){
+      best=dist2(b->x,b->y,player.x,player.y);tx=player.x;ty=player.y;target=-1;
+    }
+    if(mode!=M_SANDBOX&&mode!=M_MAZE){
+      for(int j=0;j<BOT_N;j++)if(j!=i&&bots[j].alive&&hostileTeams(b->team,bots[j].team)){
+        int d=dist2(b->x,b->y,bots[j].x,bots[j].y);
+        if(d<best){best=d;tx=bots[j].x;ty=bots[j].y;target=j;}
+      }
+    }
+    if(mode==M_SANDBOX||mode==M_MAZE||best>360000){
+      tx=180+(i%4)*430;ty=180+(i%3)*510;best=dist2(b->x,b->y,tx,ty);target=-2;
+    }
     int dx=tx-b->x,dy=ty-b->y;
-    if(b->ai==0&&d<100000){dx=-dx;dy=-dy;}
+    if(b->ai==0&&best<150000){dx=-dx;dy=-dy;}
     if(b->ai==2){dx+=((frameNo+i*17)%90)-45;dy+=((frameNo*2+i*11)%90)-45;}
-    if(b->ai==3&&d<60000){dx=player.x-b->x;dy=player.y-b->y;}
+    if(b->ai==3&&best<90000){dx=tx-b->x;dy=ty-b->y;}
     int n=absi(dx)+absi(dy),mx=0,my=0;
     if(n>0){mx=signi(dx);my=signi(dy);}
     if(b->ai==4){int z=mx;mx=-my;my=z;}
     moveTank(b,mx,my,2+b->level/12);
-    if(d<330000&&mode!=M_SANDBOX&&mode!=M_MAZE&&!isFriendly(b->team)){
-      if(b->fire<=0){shootTank(b,-1,player.x-b->x,player.y-b->y);b->fire=classReload(b->cls)+8-rnd(5);}
+    if(target!=-2&&best<490000&&mode!=M_SANDBOX&&mode!=M_MAZE){
+      if(b->fire<=0){shootTank(b,-(i+1),tx-b->x,ty-b->y);b->fire=classReload(b->cls)+8-rnd(7);}
       else b->fire--;
-    }
-    if(b->hp<b->maxhp&&frameNo%45==0)b->hp++;
+    }else if(b->fire>0)b->fire--;
+    if(b->hp<b->maxhp&&frameNo%35==0)b->hp++;
   }
 }
 static void updateShapes(void){
@@ -206,19 +248,37 @@ static void updateBullets(void){
   for(int i=0;i<BULLET_N;i++){
     Bullet*b=&bullets[i];if(!b->active)continue;
     b->x+=b->vx;b->y+=b->vy;b->life--;
-    if(b->life<=0||b->x<0||b->y<0||b->x>WORLD||b->y>WORLD){b->active=0;continue;}
+    if(b->life<=0||b->x<0||b->y<0||b->x>WORLD||b->y>WORLD||mazeBlocked(b->x,b->y,2)){b->active=0;continue;}
+    int source=b->owner<0?-b->owner-1:-1;
+    bool hit=false;
     if(b->owner==0){
-      for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||isFriendly(t->team))continue;
-        if(dist2(b->x,b->y,t->x,t->y)<190){t->hp-=b->damage;b->penetration--;if(t->hp<=0){t->alive=0;t->respawn=45;giveXP(35+t->level*3);}if(b->penetration<=0)b->active=0;
-        break;}
+      for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||!hostileTeams(b->team,t->team))continue;
+        if(dist2(b->x,b->y,t->x,t->y)<190){
+          t->hp-=b->damage;b->penetration--;
+          if(t->hp<=0){t->alive=0;t->respawn=45;giveXP(35+t->level*3);}
+          hit=true;break;
+        }
       }
-      for(int s=0;s<SHAPE_N&&b->active;s++)if(shapes[s].active&&dist2(b->x,b->y,shapes[s].x,shapes[s].y)<130){
-        shapes[s].hp-=b->damage;b->penetration--;if(shapes[s].hp<=0){giveXP(shapes[s].type==SH_ALPHA?250:(shapes[s].type==SH_PENTAGON?75:(shapes[s].type==SH_TRIANGLE?24:9)));shapes[s].active=0;shapes[s].respawn=55;}
-        if(b->penetration<=0)b->active=0;break;
+    }else{
+      if(player.alive&&hostileTeams(b->team,player.team)&&dist2(b->x,b->y,player.x,player.y)<180){
+        damagePlayer(b->damage);b->penetration--;hit=true;
       }
-    }else if(!isFriendly(b->team)&&dist2(b->x,b->y,player.x,player.y)<180){
-      damagePlayer(b->damage);b->active=0;
+      for(int j=0;j<BOT_N&&!hit;j++){Tank*t=&bots[j];if(j==source||!t->alive||!hostileTeams(b->team,t->team))continue;
+        if(dist2(b->x,b->y,t->x,t->y)<190){
+          t->hp-=b->damage;b->penetration--;
+          if(t->hp<=0){t->alive=0;t->respawn=45;}
+          hit=true;break;
+        }
+      }
     }
+    if(b->active&&b->owner==0){
+      for(int sh=0;sh<SHAPE_N;sh++)if(shapes[sh].active&&dist2(b->x,b->y,shapes[sh].x,shapes[sh].y)<130){
+        shapes[sh].hp-=b->damage;b->penetration--;hit=true;
+        if(shapes[sh].hp<=0){giveXP(shapes[sh].type==SH_ALPHA?250:(shapes[sh].type==SH_PENTAGON?75:(shapes[sh].type==SH_TRIANGLE?24:9)));shapes[sh].active=0;shapes[sh].respawn=55;}
+        break;
+      }
+    }
+    if(hit&&b->penetration<=0)b->active=0;
   }
 }
 static void updateContacts(void){
@@ -309,7 +369,7 @@ static void drawArena(void){
   cameraX=clampi(player.x-SW/2,0,WORLD-SW);cameraY=clampi(player.y-105,0,WORLD-210);
   for(int x=-(cameraX%24);x<SW;x+=24)rect(x,18,1,200,GRID);
   for(int y=18-(cameraY%24);y<218;y+=24)rect(0,y,SW,1,GRID);
-  if(mode==M_MAZE)for(int x=100-(cameraX%170);x<SW;x+=170){rect(x,42,7,55,LINE);rect(x,133,7,55,LINE);}
+  drawMazeWalls();
   if(mode==M_DOM){int x=WORLD/2-cameraX,y=WORLD/2-cameraY;outline(x-22,y-22,45,45,zoneOwner==0?GREEN:LINE);bar(x-17,y+25,35,4,zone,100,CYAN);}
   for(int i=0;i<SHAPE_N;i++)drawShape(&shapes[i]);
   for(int i=0;i<BULLET_N;i++)drawBullet(&bullets[i]);
