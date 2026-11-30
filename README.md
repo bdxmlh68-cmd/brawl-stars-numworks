@@ -18,6 +18,7 @@ Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des table
 - Dix bots avec profils de comportement, niveaux variés, ciblage des adversaires, combats entre bots et réapparition.
 - IA capable de poursuivre, reculer, contourner et changer de cible selon la distance.
 - Projectiles des bots capables de toucher le joueur et les autres tanks ennemis.
+- Classe Overseer équipée de quatre drones autonomes qui poursuivent les ennemis et tirent automatiquement.
 - Carrés, triangles, pentagones et Alpha Pentagon destructibles.
 - Labyrinthe avec murs fixes, ouvertures et collisions pour les tanks et projectiles.
 - XP, score, progression jusqu'au niveau 45, points de statistiques et choix de classe.
