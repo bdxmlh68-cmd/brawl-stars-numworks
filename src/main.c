@@ -439,7 +439,7 @@ static void drawOver(void){
   snprintf(b,sizeof(b),"LEVEL  %d",level);label(b,127,108,WHITE,BG);
   label("OK : TRY AGAIN",105,162,CYAN,BG);label("BACK : MENU",112,185,MUTED,BG);
 }
-static void chooseClass(int n){cls=(cls+1+n)%C_COUNT;player.cls=cls;scene=SC_PLAY;}
+static void chooseClass(int n){cls=(cls+1+n)%C_COUNT;player.cls=cls;if(cls==C_OVERSEER)for(int i=0;i<4;i++){drones[i].x=player.x+(i-1)*12;drones[i].y=player.y+(i%2?12:-12);drones[i].cooldown=5+i*4;}scene=SC_PLAY;}
 int main(int argc,char*argv[]){
   (void)argc;(void)argv;lastKeys=0;scene=SC_MENU;
   for(;;){
