@@ -483,16 +483,34 @@ static void drawShape(Shape*s){
 static void drawTank(Tank*t,bool me){
   if(!t->alive)return;
   int x=t->x-cameraX,y=t->y-cameraY;
-  if(x<-18||x>SW+18||y<15||y>222)return;
+  if(x<-22||x>SW+22||y<15||y>222)return;
   Color c=me?BLUE:teamColor(t->team);
-  rect(x-8,y-8,16,16,DARK);rect(x-7,y-7,14,14,c);
-  if(t->cls==C_TWIN||t->cls==C_TRIPLE||t->cls==C_OCTO){rect(x-2,y-13,5,10,LINE);rect(x-2,y+3,5,10,LINE);}
-  else if(t->cls==C_FLANK){rect(x-13,y-2,10,5,LINE);rect(x+3,y-2,10,5,LINE);}
-  else if(t->cls==C_DESTROYER){rect(x-3,y-16,7,14,LINE);}
-  else {rect(x-2,y-14,5,12,LINE);}
-  rect(x-3,y-3,7,7,WHITE);rect(x-2,y-2,5,5,c);
-  if(!me){bar(x-8,y-13,17,3,t->hp,t->maxhp,GREEN);}
-  else if(invuln>0&&(frameNo/3)%2==0)outline(x-10,y-10,21,21,CYAN);
+  int tx=me?player.x+1:player.x,ty=me?player.y:t->y;
+  int best=0x7fffffff;
+  if(me){
+    for(int i=0;i<BOT_N;i++)if(bots[i].alive&&hostileTeams(t->team,bots[i].team)){
+      int d=dist2(t->x,t->y,bots[i].x,bots[i].y);if(d<best){best=d;tx=bots[i].x;ty=bots[i].y;}
+    }
+    if(boss.active&&dist2(t->x,t->y,boss.x,boss.y)<best){tx=boss.x;ty=boss.y;}
+  }
+  int dx=tx-t->x,dy=ty-t->y,bx=absi(dx)>=absi(dy)?signi(dx):0,by=absi(dx)>=absi(dy)?0:signi(dy);
+  int length=(t->cls==C_SNIPER||t->cls==C_ASSASSIN||t->cls==C_PREDATOR)?19:14;
+  int width=(t->cls==C_DESTROYER||t->cls==C_ANNIHILATOR)?7:5;
+  if(t->cls==C_GUNNER||t->cls==C_STREAMLINER)width=3;
+  /* barrel with metallic outline and bright inner strip */
+  if(bx){rect(x+(bx>0?1:-length),y-width/2,length,width,LINE);rect(x+(bx>0?2:-length+1),y-width/2+1,length-2,width-2,WHITE);}
+  else{rect(x-width/2,y+(by>0?1:-length),width,length,LINE);rect(x-width/2+1,y+(by>0?2:-length+1),width-2,length-2,WHITE);}
+  if(t->cls==C_TWIN||t->cls==C_GUNNER||t->cls==C_PENTA||t->cls==C_TRIPLET){
+    if(bx)rect(x+(bx>0?1:-length),y+5,length,3,LINE);else rect(x+5,y+(by>0?1:-length),3,length,LINE);
+  }
+  if(t->cls==C_FLANK||t->cls==C_BOOSTER||t->cls==C_FIGHTER){rect(x-12,y-2,7,4,LINE);rect(x+5,y-2,7,4,LINE);}
+  if(t->cls==C_OCTO||t->cls==C_PENTA){rect(x-11,y-2,5,4,LINE);rect(x+6,y-2,5,4,LINE);rect(x-2,y-11,4,5,LINE);rect(x-2,y+6,4,5,LINE);}
+  /* layered chassis, center hub and team stripe */
+  rect(x-10,y-10,21,21,DARK);rect(x-9,y-9,19,19,me?CYAN:WHITE);
+  rect(x-8,y-8,17,17,c);rect(x-6,y-6,13,13,WHITE);rect(x-5,y-5,11,11,c);
+  rect(x-2,y-2,5,5,WHITE);rect(x-4,y-8,9,2,me?CYAN:WHITE);
+  if(me){outline(x-12,y-12,25,25,invuln>0?CYAN:LINE);if(hp<maxhp/3)rect(x-14,y-14,3,3,RED);}
+  else{bar(x-9,y-15,19,3,t->hp,t->maxhp,GREEN);rect(x-2,y+11,5,2,t->level>20?PURPLE:(t->level>10?YELLOW:MUTED));}
 }
 static void drawBullet(Bullet*b){
   if(!b->active)return;
