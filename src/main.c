@@ -229,7 +229,13 @@ static void shootTank(Tank*t,int owner,int dx,int dy){
     if(owner>=0)return;
     addBullet(x,y,vx,vy,owner,t->team,dmg/2,pen);
     addBullet(x-vy*3,y+vx*3,vx,vy,owner,t->team,dmg/2,pen);
-  }else if(t->cls==C_TRAPPER){\n    if(owner>=0)deployTrap(t->x+dx*18/norm,t->y+dy*18/norm,t->team);\n    addBullet(x,y,vx/2,vy/2,owner,t->team,dmg,pen);\n  }else if(t->cls==C_ASSASSIN||t->cls==C_HUNTER){addBullet(x,y,vx*2,vy*2,owner,t->team,dmg+5,pen+1);}
+  }else if(t->cls==C_TRAPPER){
+    if(owner>=0)deployTrap(t->x+dx*18/norm,t->y+dy*18/norm,t->team);
+    addBullet(x,y,vx/2,vy/2,owner,t->team,dmg,pen);
+  }else if(t->cls==C_TRAPPER){
+    if(owner>=0)deployTrap(t->x+dx*18/norm,t->y+dy*18/norm,t->team);
+    addBullet(x,y,vx/2,vy/2,owner,t->team,dmg,pen);
+  }else if(t->cls==C_ASSASSIN||t->cls==C_HUNTER){addBullet(x,y,vx*2,vy*2,owner,t->team,dmg+5,pen+1);}
   else if(t->cls==C_GUNNER){addBullet(x,y,vx,vy,owner,t->team,dmg,pen);addBullet(x-vy*2,y+vx*2,vx,vy,owner,t->team,dmg,pen);}
   else addBullet(x,y,vx,vy,owner,t->team,dmg,pen);
 }
@@ -250,7 +256,7 @@ static void firePlayer(eadk_keyboard_state_t k){
   }
   static int cooldown=0;if(cooldown>0)cooldown--;
   if((fireAuto||down(k,eadk_key_ok))&&cooldown==0){
-    shootTank(&player,0,dx,dy);cooldown=classReload(cls)-stats[S_RELOAD];if(cooldown<2)cooldown=2;
+    shootTank(&player,0,dx,dy);shotsFired++;cooldown=classReload(cls)-stats[S_RELOAD];if(cooldown<2)cooldown=2;
   }
 }
 static void damagePlayer(int dmg){
@@ -371,16 +377,17 @@ static void updateBullets(void){
     int source=b->owner<0?-b->owner-1:-1;
     bool hit=false;
     if(b->owner==0){
-      if(boss.active&&dist2(b->x,b->y,boss.x,boss.y)<900){boss.hp-=b->damage;b->penetration--;hit=true;if(boss.hp<=0){boss.active=0;bossKills++;giveXP(1200);score+=2500;}}\n      for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||!hostileTeams(b->team,t->team))continue;
+      if(boss.active&&dist2(b->x,b->y,boss.x,boss.y)<900){boss.hp-=b->damage;b->penetration--;hit=true;if(boss.hp<=0){boss.active=0;bossKills++;giveXP(1200);score+=2500;}}
+      for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||!hostileTeams(b->team,t->team))continue;
         if(dist2(b->x,b->y,t->x,t->y)<190){
-          t->hp-=b->damage;b->penetration--;
+          t->hp-=b->damage;if(b->owner==0)damageDealt+=b->damage;b->penetration--;
           if(t->hp<=0){t->alive=0;t->respawn=45;giveXP(35+t->level*3);}
           hit=true;break;
         }
       }
     }else{
       if(player.alive&&hostileTeams(b->team,player.team)&&dist2(b->x,b->y,player.x,player.y)<180){
-        damagePlayer(b->damage);b->penetration--;hit=true;
+        damagePlayer(b->damage);damageTaken+=b->damage;b->penetration--;hit=true;
       }
       for(int j=0;j<BOT_N&&!hit;j++){Tank*t=&bots[j];if(j==source||!t->alive||!hostileTeams(b->team,t->team))continue;
         if(dist2(b->x,b->y,t->x,t->y)<190){
@@ -533,7 +540,7 @@ static void drawOver(void){
   rect(0,0,SW,SH,BG);heading("TANK DESTROYED",80,39,RED,BG);
   char b[32];snprintf(b,sizeof(b),"SCORE  %d",score);label(b,122,88,WHITE,BG);
   snprintf(b,sizeof(b),"LEVEL  %d",level);label(b,127,108,WHITE,BG);
-  snprintf(b,sizeof(b),"K:%d B:%d",kills,bossKills);label(b,122,130,CYAN,BG);label("OK : TRY AGAIN",105,162,CYAN,BG);label("BACK : MENU",112,185,MUTED,BG);
+  snprintf(b,sizeof(b),"K:%d B:%d",kills,bossKills);label(b,122,130,CYAN,BG);snprintf(b,sizeof(b),"K:%d B:%d SH:%d",kills,bossKills,shapesDestroyed);label(b,105,136,CYAN,BG);label("OK : TRY AGAIN",105,162,CYAN,BG);label("BACK : MENU",112,185,MUTED,BG);
 }
 static void chooseClass(int n){int choices[3];classChoices(choices);cls=choices[n%3];player.cls=cls;if(cls==C_TRAPPER)deployTrap(player.x+30,player.y,player.team);if(cls==C_OVERSEER||cls==C_OVERLORD||cls==C_NECROMANCER||cls==C_FACTORY)for(int i=0;i<4;i++){drones[i].x=player.x+(i-1)*12;drones[i].y=player.y+(i%2?12:-12);drones[i].cooldown=5+i*4;}scene=SC_PLAY;}
 int main(int argc,char*argv[]){
