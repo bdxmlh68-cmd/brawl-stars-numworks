@@ -15,7 +15,7 @@ Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des table
 - Évolutions proposées aux niveaux 15, 30 et 45.
 - Huit statistiques améliorables avec les touches 1 à 8.
 - Projectiles avec vitesse, dégâts, durée de vie et pénétration.
-- Dix bots avec profils de comportement, niveaux variés, ciblage des adversaires, combats entre bots et réapparition.
+- Quatorze bots avec profils de comportement, niveaux allant des débutants aux élites, ciblage des adversaires, combats entre bots et réapparition.
 - IA capable de poursuivre, reculer, contourner et changer de cible selon la distance.
 - Projectiles des bots capables de toucher le joueur et les autres tanks ennemis.
 - Classe Overseer équipée de quatre drones autonomes qui poursuivent les ennemis et tirent automatiquement.
