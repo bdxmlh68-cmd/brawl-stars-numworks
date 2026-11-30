@@ -124,7 +124,7 @@ static int classChoices(int out[3]){
   return 3;
 }
 static int teamCount(void){return mode==M_DUO?2:((mode==M_SQUAD||mode==M_DOM)?4:1);}
-static bool isFriendly(int t){return mode!=M_FFA&&mode!=M_MAZE&&mode!=M_SANDBOX&&t==player.team;}
+static bool isFriendly(int t){return mode!=M_FFA&&mode!=M_MAZE&&mode!=M_SANDBOX&&mode!=M_BOSS_RUSH&&mode!=M_HARDCORE&&t==player.team;}
 static bool hostileTeams(int a,int b){return mode==M_FFA||mode==M_MAZE||mode==M_SANDBOX||mode==M_BOSS_RUSH||mode==M_HARDCORE||a!=b;}
 static int mazeGapV(int wall){return 150+(wall*173)%1450;}
 static int mazeGapH(int wall){return 140+(wall*239)%1520;}
