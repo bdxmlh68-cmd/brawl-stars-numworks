@@ -11,7 +11,7 @@ Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des table
 - Arène 1800×1800 avec caméra centrée sur le tank et grille.
 - Six modes sélectionnables : FFA, 2 Teams, 4 Teams, Domination, Maze et Sandbox.
 - Tank contrôlable, inertie de déplacement, tir automatique activable et tir manuel.
-- Neuf classes : Tank, Twin, Sniper, Machine Gun, Flank Guard, Triple Shot, Destroyer, Overseer et Octo Tank.
+- Vingt-quatre classes : Tank, Twin, Sniper, Machine Gun, Flank Guard, Triple Shot, Destroyer, Overseer, Octo Tank, Quad Tank, Assassin, Hunter, Gunner, Booster, Fighter, Penta Shot, Triplet, Annihilator, Trapper, Overlord, Necromancer, Factory, Predator et Streamliner.
 - Évolutions proposées aux niveaux 15, 30 et 45.
 - Huit statistiques améliorables avec les touches 1 à 8.
 - Projectiles avec vitesse, dégâts, durée de vie et pénétration.
@@ -19,7 +19,7 @@ Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des table
 - IA capable de poursuivre, reculer, contourner et changer de cible selon la distance.
 - Projectiles des bots capables de toucher le joueur et les autres tanks ennemis.
 - Bots capables de détruire les formes pour gagner de l'expérience et progresser en niveau.
-- Classe Overseer équipée de quatre drones autonomes qui poursuivent les ennemis et tirent automatiquement.
+- Famille Overseer / Overlord / Necromancer / Factory équipée de quatre drones autonomes de poursuite et de tir.\n- Trapper capable de déposer des mines/pièges temporaires qui blessent les tanks ennemis.\n- Boss périodique avec barre de vie, poursuite du joueur et salves évolutives en plusieurs phases.\n- Écran de fin enrichi : éliminations, boss vaincus, formes détruites, tirs et dégâts infligés.
 - Carrés, triangles, pentagones et Alpha Pentagon destructibles.
 - Labyrinthe avec murs fixes, ouvertures et collisions pour les tanks et projectiles.
 - Domination avec capture contestée par les quatre équipes, changement de propriétaire et gain d'expérience pour l'équipe qui contrôle le point.
@@ -48,4 +48,4 @@ La compilation GitHub Actions et le test sur calculatrice doivent être vérifi�
 
 ## Limites connues
 
-Cette version est un jeu indépendant inspiré des mécaniques d'arène de Diep.io, pas une reproduction complète du jeu officiel. Le mode Domination reste simplifié et l'équilibrage des équipes doit encore être affiné. Les bots disposent maintenant d'une IA de combat et peuvent s'affronter, mais leur comportement n'égale pas encore celui des joueurs en ligne. Les drones autonomes, pièges, boss, dominators avancés, arbre de classes complet, sauvegarde persistante et équilibrage approfondi restent à développer. Le comportement et les performances doivent encore être validés sur émulateur et sur une N0120 réelle.
+Cette version est un jeu indépendant inspiré des mécaniques d'arène de Diep.io, pas une reproduction complète du jeu officiel. Le mode Domination reste simplifié et l'équilibrage des équipes doit encore être affiné. Les bots disposent maintenant d'une IA de combat et peuvent s'affronter, mais leur comportement n'égale pas encore celui des joueurs en ligne. Les boss, pièges et branches de classes disposent désormais d’une première implémentation jouable, mais leurs comportements restent simplifiés : les variantes Overlord/Necromancer/Factory partagent encore une base de drones, il n’y a pas encore de vraie usine à minions ni de possession de formes par le Necromancer. Les Dominators avancés, la sauvegarde persistante, un classement durable et l’équilibrage approfondi restent à développer. Le comportement et les performances doivent encore être validés sur émulateur et sur une N0120 réelle.
