@@ -148,6 +148,13 @@ static void giveXP(int v){
     if(level==15||level==30||level==45){scene=SC_CLASS;pendingClass=level;break;}
   }
 }
+static void botAward(int i,int amount){
+  if(i<0||i>=BOT_N)return;
+  Tank*b=&bots[i];b->score+=amount;
+  while(b->level<MAX_LEVEL&&b->score>=b->level*b->level*5){
+    b->score-=b->level*b->level*5;b->level++;b->maxhp+=3;b->hp=clampi(b->hp+3,0,b->maxhp);
+  }
+}
 static void spawnShape(int i){
   Shape*s=&shapes[i];int q=rnd(100);
   s->type=q<2?SH_ALPHA:(q<18?SH_PENTAGON:(q<48?SH_TRIANGLE:SH_SQUARE));
@@ -252,7 +259,13 @@ static void updateBots(void){
       }
     }
     if(mode==M_SANDBOX||mode==M_MAZE||best>360000){
-      tx=180+(i%4)*430;ty=180+(i%3)*510;best=dist2(b->x,b->y,tx,ty);target=-2;
+      int shapeTarget=-1,shapeBest=0x7fffffff;
+      for(int sh=0;sh<SHAPE_N;sh++)if(shapes[sh].active){
+        int sd=dist2(b->x,b->y,shapes[sh].x,shapes[sh].y);
+        if(sd<shapeBest){shapeBest=sd;shapeTarget=sh;}
+      }
+      if(shapeTarget>=0){tx=shapes[shapeTarget].x;ty=shapes[shapeTarget].y;best=shapeBest;target=-3;}
+      else {tx=180+(i%4)*430;ty=180+(i%3)*510;best=dist2(b->x,b->y,tx,ty);target=-2;}
     }
     int dx=tx-b->x,dy=ty-b->y;
     if(b->ai==0&&best<150000){dx=-dx;dy=-dy;}
@@ -341,15 +354,20 @@ static void updateBullets(void){
       for(int j=0;j<BOT_N&&!hit;j++){Tank*t=&bots[j];if(j==source||!t->alive||!hostileTeams(b->team,t->team))continue;
         if(dist2(b->x,b->y,t->x,t->y)<190){
           t->hp-=b->damage;b->penetration--;
-          if(t->hp<=0){t->alive=0;t->respawn=45;}
+          if(t->hp<=0){t->alive=0;t->respawn=45;if(source>=0)botAward(source,45+t->level*4);}
           hit=true;break;
         }
       }
     }
-    if(b->active&&b->owner==0){
+    if(b->active){
       for(int sh=0;sh<SHAPE_N;sh++)if(shapes[sh].active&&dist2(b->x,b->y,shapes[sh].x,shapes[sh].y)<130){
+        int reward=shapes[sh].type==SH_ALPHA?250:(shapes[sh].type==SH_PENTAGON?75:(shapes[sh].type==SH_TRIANGLE?24:9));
         shapes[sh].hp-=b->damage;b->penetration--;hit=true;
-        if(shapes[sh].hp<=0){giveXP(shapes[sh].type==SH_ALPHA?250:(shapes[sh].type==SH_PENTAGON?75:(shapes[sh].type==SH_TRIANGLE?24:9)));shapes[sh].active=0;shapes[sh].respawn=55;}
+        if(shapes[sh].hp<=0){
+          if(b->owner==0)giveXP(reward);
+          else if(source>=0)botAward(source,reward);
+          shapes[sh].active=0;shapes[sh].respawn=55;
+        }
         break;
       }
     }
