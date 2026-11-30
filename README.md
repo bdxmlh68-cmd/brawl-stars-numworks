@@ -19,7 +19,11 @@ Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des table
 - IA capable de poursuivre, reculer, contourner et changer de cible selon la distance.
 - Projectiles des bots capables de toucher le joueur et les autres tanks ennemis.
 - Bots capables de détruire les formes pour gagner de l'expérience et progresser en niveau.
-- Famille Overseer / Overlord / Necromancer / Factory équipée de quatre drones autonomes de poursuite et de tir.\n- Trapper capable de déposer des mines/pièges temporaires qui blessent les tanks ennemis.\n- Boss périodique avec barre de vie, poursuite du joueur et salves évolutives en plusieurs phases.\n- Classement en direct des cinq meilleurs scores accessible depuis la pause.\n- Écran de fin enrichi : éliminations, boss vaincus, formes détruites, tirs et dégâts infligés.
+- Famille Overseer / Overlord / Necromancer / Factory équipée de quatre drones autonomes de poursuite et de tir.
+- Trapper capable de déposer des mines/pièges temporaires qui blessent les tanks ennemis.
+- Boss périodique avec barre de vie, poursuite du joueur et salves évolutives en plusieurs phases.
+- Classement en direct des cinq meilleurs scores accessible depuis la pause.
+- Écran de fin enrichi : éliminations, boss vaincus, formes détruites, tirs et dégâts infligés.
 - Carrés, triangles, pentagones et Alpha Pentagon destructibles.
 - Labyrinthe avec murs fixes, ouvertures et collisions pour les tanks et projectiles.
 - Domination avec capture contestée par les quatre équipes, changement de propriétaire et gain d'expérience pour l'équipe qui contrôle le point.
