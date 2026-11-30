@@ -39,7 +39,7 @@ typedef uint16_t Color;
 #define DARK RGB(5,8,15)
 #define LINE RGB(63,82,111)
 
-enum { M_FFA, M_DUO, M_SQUAD, M_DOM, M_MAZE, M_SANDBOX, M_COUNT };
+enum { M_FFA, M_DUO, M_SQUAD, M_DOM, M_MAZE, M_SANDBOX, M_BOSS_RUSH, M_HARDCORE, M_COUNT };
 enum { C_BASIC, C_TWIN, C_SNIPER, C_MACHINE, C_FLANK, C_TRIPLE, C_DESTROYER, C_OVERSEER, C_OCTO, C_QUAD, C_ASSASSIN, C_HUNTER, C_GUNNER, C_BOOSTER, C_FIGHTER, C_PENTA, C_TRIPLET, C_ANNIHILATOR, C_TRAPPER, C_OVERLORD, C_NECROMANCER, C_FACTORY, C_PREDATOR, C_STREAMLINER, C_COUNT };
 enum { S_REGEN, S_MAXHP, S_BODY, S_BULLET_SPEED, S_PEN, S_DAMAGE, S_RELOAD, S_MOVE, S_COUNT };
 enum { SH_SQUARE, SH_TRIANGLE, SH_PENTAGON, SH_ALPHA };
@@ -66,7 +66,7 @@ static int cameraX=0,cameraY=0,zone=0,zoneOwner=-1;
 static int fireAuto=1;
 static uint64_t lastKeys=0;
 static uint32_t rng=0xA341316Cu;
-static const char *modeNames[M_COUNT]={"FFA","2 TEAMS","4 TEAMS","DOMINATION","MAZE","SANDBOX"};
+static const char *modeNames[M_COUNT]={"FFA","2 TEAMS","4 TEAMS","DOMINATION","MAZE","SANDBOX","BOSS RUSH","HARDCORE"};
 static const char *classNames[C_COUNT]={"TANK","TWIN","SNIPER","MACHINE GUN","FLANK GUARD","TRIPLE SHOT","DESTROYER","OVERSEER","OCTO TANK","QUAD TANK","ASSASSIN","HUNTER","GUNNER","BOOSTER","FIGHTER","PENTA SHOT","TRIPLET","ANNIHILATOR","TRAPPER","OVERLORD","NECROMANCER","FACTORY","PREDATOR","STREAMLINER"};
 static const char *statNames[S_COUNT]={"REGEN","MAX HP","BODY DMG","BULLET SPD","BULLET PEN","BULLET DMG","RELOAD","MOVE SPD"};
 static const Color teamColors[4]={BLUE,RED,GREEN,PURPLE};
@@ -125,7 +125,7 @@ static int classChoices(int out[3]){
 }
 static int teamCount(void){return mode==M_DUO?2:((mode==M_SQUAD||mode==M_DOM)?4:1);}
 static bool isFriendly(int t){return mode!=M_FFA&&mode!=M_MAZE&&mode!=M_SANDBOX&&t==player.team;}
-static bool hostileTeams(int a,int b){return mode==M_FFA||mode==M_MAZE||mode==M_SANDBOX||a!=b;}
+static bool hostileTeams(int a,int b){return mode==M_FFA||mode==M_MAZE||mode==M_SANDBOX||mode==M_BOSS_RUSH||mode==M_HARDCORE||a!=b;}
 static int mazeGapV(int wall){return 150+(wall*173)%1450;}
 static int mazeGapH(int wall){return 140+(wall*239)%1520;}
 static bool mazeBlocked(int x,int y,int radius){
@@ -177,9 +177,10 @@ static void spawnTank(Tank*t,int bot){
   t->x=40+rnd(WORLD-80);t->y=40+rnd(WORLD-80);t->vx=t->vy=0;
   t->team=bot?(teamCount()>1?(bot-1)%teamCount():bot%4):0;
   int roll=rnd(100);t->level=bot?(roll<25?1+rnd(6):(roll<85?7+rnd(14):21+rnd(15))):level;
+  if(bot&&mode==M_HARDCORE)t->level=clampi(t->level+8,1,MAX_LEVEL);
   t->score=0;t->alive=1;t->respawn=0;
   t->cls=bot?(bot-1)%C_COUNT:cls;t->ai=bot?bot%5:0;t->fire=rnd(30);t->flash=0;
-  t->maxhp=100+t->level*3;t->hp=t->maxhp;
+  t->maxhp=100+t->level*3+(bot&&mode==M_HARDCORE?70:0);t->hp=t->maxhp;
 }
 static void resetGame(void){
   memset(bullets,0,sizeof(bullets));memset(drones,0,sizeof(drones));memset(traps,0,sizeof(traps));memset(stats,0,sizeof(stats));memset(&boss,0,sizeof(boss));
@@ -345,7 +346,7 @@ static void drawDrones(void){
   }
 }
 static void updateBoss(void){
-  if(!boss.active){if(frameNo>0&&frameNo%1800==0){boss.active=1;boss.x=clampi(player.x+260,80,WORLD-80);boss.y=clampi(player.y-180,80,WORLD-80);boss.maxhp=boss.hp=900;boss.phase=0;boss.fire=30;boss.flash=0;}return;}
+  if(!boss.active){if(frameNo>0&&frameNo%(mode==M_BOSS_RUSH?600:1800)==0){boss.active=1;boss.x=clampi(player.x+260,80,WORLD-80);boss.y=clampi(player.y-180,80,WORLD-80);boss.maxhp=boss.hp=900;boss.phase=0;boss.fire=30;boss.flash=0;}return;}
   if(boss.flash>0)boss.flash--;
   int dx=player.x-boss.x,dy=player.y-boss.y,n=absi(dx)+absi(dy);if(n>0){boss.x=clampi(boss.x+signi(dx)*2,30,WORLD-30);boss.y=clampi(boss.y+signi(dy)*2,30,WORLD-30);}
   if(boss.hp<boss.maxhp/3)boss.phase=2;else if(boss.hp<boss.maxhp*2/3)boss.phase=1;else boss.phase=0;
