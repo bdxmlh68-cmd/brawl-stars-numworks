@@ -141,6 +141,7 @@ static void resetGame(void){
   memset(bullets,0,sizeof(bullets));memset(drones,0,sizeof(drones));memset(stats,0,sizeof(stats));
   level=1;xp=score=points=streak=0;maxhp=100;hp=maxhp;invuln=0;cls=C_BASIC;
   spawnTank(&player,0);
+  for(int i=0;i<4;i++){drones[i].x=player.x+(i-1)*12;drones[i].y=player.y+(i%2?12:-12);drones[i].cooldown=8+i*3;}
   for(int i=0;i<BOT_N;i++)spawnTank(&bots[i],i+1);
   for(int i=0;i<SHAPE_N;i++)spawnShape(i);
   zone=0;zoneOwner=-1;frameNo=0;scene=SC_PLAY;
