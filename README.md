@@ -9,7 +9,7 @@ Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des table
 ### Fonctionnalités implémentées
 
 - Arène 1800×1800 avec caméra centrée sur le tank et grille.
-- Six modes sélectionnables : FFA, 2 Teams, 4 Teams, Domination, Maze et Sandbox.
+- Huit modes sélectionnables : FFA, 2 Teams, 4 Teams, Domination, Maze, Sandbox, Boss Rush et Hardcore.
 - Tank contrôlable, inertie de déplacement, tir automatique activable et tir manuel.
 - Vingt-quatre classes : Tank, Twin, Sniper, Machine Gun, Flank Guard, Triple Shot, Destroyer, Overseer, Octo Tank, Quad Tank, Assassin, Hunter, Gunner, Booster, Fighter, Penta Shot, Triplet, Annihilator, Trapper, Overlord, Necromancer, Factory, Predator et Streamliner.
 - Évolutions proposées aux niveaux 15, 30 et 45.
@@ -21,7 +21,7 @@ Le point d'entrée est `src/main.c`. Le jeu est écrit en C et utilise des table
 - Bots capables de détruire les formes pour gagner de l'expérience et progresser en niveau.
 - Famille Overseer / Overlord / Necromancer / Factory équipée de quatre drones autonomes de poursuite et de tir.
 - Trapper capable de déposer des mines/pièges temporaires qui blessent les tanks ennemis.
-- Boss périodique avec barre de vie, poursuite du joueur et salves évolutives en plusieurs phases.
+- Boss périodique avec barre de vie, poursuite du joueur et salves évolutives en plusieurs phases ; apparition accélérée en Boss Rush.\n- Mode Hardcore avec bots plus résistants et niveaux renforcés.
 - Classement en direct des cinq meilleurs scores accessible depuis la pause.
 - Écran de fin enrichi : éliminations, boss vaincus, formes détruites, tirs et dégâts infligés.
 - Carrés, triangles, pentagones et Alpha Pentagon destructibles.
