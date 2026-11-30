@@ -376,7 +376,7 @@ static void updateShapes(void){
       int dmg=2+stats[S_BODY]*2;
       s->hp-=dmg;player.x=clampi(player.x+signi(player.x-s->x)*2,12,WORLD-12);
       player.y=clampi(player.y+signi(player.y-s->y)*2,12,WORLD-12);
-      if(s->hp<=0){giveXP(s->type==SH_ALPHA?250:(s->type==SH_PENTAGON?75:(s->type==SH_TRIANGLE?24:9)));s->active=0;s->respawn=55;streak++;shapesDestroyed++;}
+      if(s->hp<=0){makeBurst(s->x,s->y,s->type==SH_ALPHA?CYAN:(s->type==SH_PENTAGON?PURPLE:YELLOW));giveXP(s->type==SH_ALPHA?250:(s->type==SH_PENTAGON?75:(s->type==SH_TRIANGLE?24:9)));s->active=0;s->respawn=55;streak++;shapesDestroyed++;}
     }
     for(int b=0;b<BOT_N;b++)if(bots[b].alive&&dist2(bots[b].x,bots[b].y,s->x,s->y)<625){
       s->hp-=2;if(s->hp<=0){bots[b].score+=s->maxhp;s->active=0;s->respawn=60;break;}
@@ -395,7 +395,7 @@ static void updateBullets(void){
       for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||!hostileTeams(b->team,t->team))continue;
         if(dist2(b->x,b->y,t->x,t->y)<190){
           t->hp-=b->damage;if(b->owner==0)damageDealt+=b->damage;b->penetration--;
-          if(t->hp<=0){t->alive=0;t->respawn=45;giveXP(35+t->level*3);kills++;}
+          if(t->hp<=0){makeBurst(t->x,t->y,teamColor(t->team));t->alive=0;t->respawn=45;giveXP(35+t->level*3);kills++;}
           hit=true;break;
         }
       }
@@ -515,7 +515,9 @@ static void drawTank(Tank*t,bool me){
 static void drawBullet(Bullet*b){
   if(!b->active)return;
   int x=b->x-cameraX,y=b->y-cameraY;
-  rect(x-2,y-2,5,5,b->owner==0?YELLOW:RED);rect(x-1,y-1,3,3,WHITE);
+  Color c=b->owner==0?YELLOW:RED;
+  if(absi(b->vx)>=absi(b->vy))rect(x-b->vx/2-1,y-1,5,3,c);else rect(x-1,y-b->vy/2-1,3,5,c);
+  rect(x-3,y-3,7,7,DARK);rect(x-2,y-2,5,5,c);rect(x-1,y-1,3,3,WHITE);
 }
 static void drawMini(void){
   rect(270,23,43,43,PANEL);outline(270,23,43,43,LINE);
@@ -527,7 +529,7 @@ static void drawStats(void){
   for(int i=0;i<S_COUNT;i++){int y=26+i*12;label(statNames[i],7,y,MUTED,PANEL);bar(69,y+2,22,6,stats[i],7,BLUE);}
 }
 static void drawHud(void){
-  rect(0,0,SW,17,PANEL);label("DIEP.IO",5,3,CYAN,PANEL);
+  rect(0,0,SW,17,PANEL);rect(0,16,SW,1,CYAN);label("DIEP.IO",5,3,CYAN,PANEL);
   char b[30];snprintf(b,sizeof(b),"LV %02d %s",level,classNames[cls]);label(b,72,3,WHITE,PANEL);
   label(modeNames[mode],258,3,MUTED,PANEL);
   rect(0,218,SW,22,PANEL);label("HP",5,225,MUTED,PANEL);bar(22,224,70,8,hp,maxhp,GREEN);
@@ -540,6 +542,9 @@ static void drawArena(void){
   cameraX=clampi(player.x-SW/2,0,WORLD-SW);cameraY=clampi(player.y-105,0,WORLD-210);
   for(int x=-(cameraX%24);x<SW;x+=24)rect(x,18,1,200,GRID);
   for(int y=18-(cameraY%24);y<218;y+=24)rect(0,y,SW,1,GRID);
+  for(int x=120-(cameraX%120);x<SW;x+=120)rect(x,18,1,200,RGB(18,27,42));
+  for(int y=18-(cameraY%120);y<218;y+=120)rect(0,y,SW,1,RGB(18,27,42));
+  if(player.x<90||player.y<90||player.x>WORLD-90||player.y>WORLD-90)outline(1,19,SW-2,198,RED);
   drawMazeWalls();
   drawBoss();drawTraps();
   if(mode==M_DOM){int x=WORLD/2-cameraX,y=WORLD/2-cameraY;outline(x-22,y-22,45,45,zoneOwner>=0?teamColor(zoneOwner):LINE);bar(x-17,y+25,35,4,zone,100,CYAN);}
