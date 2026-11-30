@@ -39,7 +39,7 @@ typedef uint16_t Color;
 #define LINE RGB(63,82,111)
 
 enum { M_FFA, M_DUO, M_SQUAD, M_DOM, M_MAZE, M_SANDBOX, M_COUNT };
-enum { C_BASIC, C_TWIN, C_SNIPER, C_MACHINE, C_FLANK, C_TRIPLE, C_DESTROYER, C_OVERSEER, C_OCTO, C_COUNT };
+enum { C_BASIC, C_TWIN, C_SNIPER, C_MACHINE, C_FLANK, C_TRIPLE, C_DESTROYER, C_OVERSEER, C_OCTO, C_QUAD, C_ASSASSIN, C_HUNTER, C_GUNNER, C_BOOSTER, C_FIGHTER, C_PENTA, C_TRIPLET, C_ANNIHILATOR, C_COUNT };
 enum { S_REGEN, S_MAXHP, S_BODY, S_BULLET_SPEED, S_PEN, S_DAMAGE, S_RELOAD, S_MOVE, S_COUNT };
 enum { SH_SQUARE, SH_TRIANGLE, SH_PENTAGON, SH_ALPHA };
 enum { SC_MENU, SC_PLAY, SC_PAUSE, SC_CLASS, SC_OVER };
@@ -61,7 +61,7 @@ static int fireAuto=1;
 static uint64_t lastKeys=0;
 static uint32_t rng=0xA341316Cu;
 static const char *modeNames[M_COUNT]={"FFA","2 TEAMS","4 TEAMS","DOMINATION","MAZE","SANDBOX"};
-static const char *classNames[C_COUNT]={"TANK","TWIN","SNIPER","MACHINE GUN","FLANK GUARD","TRIPLE SHOT","DESTROYER","OVERSEER","OCTO TANK"};
+static const char *classNames[C_COUNT]={"TANK","TWIN","SNIPER","MACHINE GUN","FLANK GUARD","TRIPLE SHOT","DESTROYER","OVERSEER","OCTO TANK","QUAD TANK","ASSASSIN","HUNTER","GUNNER","BOOSTER","FIGHTER","PENTA SHOT","TRIPLET","ANNIHILATOR"};
 static const char *statNames[S_COUNT]={"REGEN","MAX HP","BODY DMG","BULLET SPD","BULLET PEN","BULLET DMG","RELOAD","MOVE SPD"};
 static const Color teamColors[4]={BLUE,RED,GREEN,PURPLE};
 
@@ -84,9 +84,33 @@ static void label(const char*s,int x,int y,Color fg,Color bg){eadk_display_draw_
 static void heading(const char*s,int x,int y,Color fg,Color bg){eadk_display_draw_string(s,(eadk_point_t){(uint16_t)x,(uint16_t)y},true,fg,bg);}
 static void bar(int x,int y,int w,int h,int v,int m,Color c){rect(x,y,w,h,DARK);if(m>0&&v>0)rect(x+1,y+1,(w-2)*clampi(v,0,m)/m,h-2,c);}
 static int xpNeed(int l){return 35+l*l*3;}
-static int classDamage(int c){static const int d[C_COUNT]={10,8,17,6,9,8,27,7,6};return d[c];}
-static int classReload(int c){static const int r[C_COUNT]={13,15,28,5,14,15,36,16,19};return r[c];}
-static int classSpeed(int c){static const int s[C_COUNT]={6,6,5,6,6,5,4,5,5};return s[c];}
+static int classDamage(int c){static const int d[C_COUNT]={10,8,17,6,9,8,27,7,6,7,16,15,8,9,9,7,8,31};return d[c];}
+static int classReload(int c){static const int r[C_COUNT]={13,15,28,5,14,15,36,16,19,17,27,24,7,13,12,15,14,40};return r[c];}
+static int classSpeed(int c){static const int s[C_COUNT]={6,6,5,6,6,5,4,5,5,5,5,5,6,7,7,5,5,4};return s[c];}
+static int classChoices(int out[3]){
+  static const int tree[C_COUNT][3]={
+    {C_TWIN,C_SNIPER,C_MACHINE},
+    {C_TRIPLE,C_QUAD,C_FLANK},
+    {C_ASSASSIN,C_HUNTER,C_OVERSEER},
+    {C_GUNNER,C_DESTROYER,C_HUNTER},
+    {C_BOOSTER,C_FIGHTER,C_OCTO},
+    {C_TRIPLET,C_PENTA,C_OCTO},
+    {C_ANNIHILATOR,C_GUNNER,C_BOOSTER},
+    {C_OVERSEER,C_HUNTER,C_OCTO},
+    {C_PENTA,C_FIGHTER,C_BOOSTER},
+    {C_OCTO,C_PENTA,C_TRIPLET},
+    {C_ASSASSIN,C_HUNTER,C_ANNIHILATOR},
+    {C_HUNTER,C_ASSASSIN,C_PENTA},
+    {C_GUNNER,C_DESTROYER,C_ANNIHILATOR},
+    {C_BOOSTER,C_FIGHTER,C_OCTO},
+    {C_FIGHTER,C_BOOSTER,C_TRIPLET},
+    {C_PENTA,C_TRIPLET,C_OCTO},
+    {C_TRIPLET,C_PENTA,C_OCTO},
+    {C_ANNIHILATOR,C_DESTROYER,C_GUNNER}
+  };
+  for(int i=0;i<3;i++)out[i]=tree[cls][i];
+  return 3;
+}
 static int teamCount(void){return mode==M_DUO?2:((mode==M_SQUAD||mode==M_DOM)?4:1);}
 static bool isFriendly(int t){return mode!=M_FFA&&mode!=M_MAZE&&mode!=M_SANDBOX&&t==player.team;}
 static bool hostileTeams(int a,int b){return mode==M_FFA||mode==M_MAZE||mode==M_SANDBOX||a!=b;}
@@ -168,21 +192,25 @@ static void shootTank(Tank*t,int owner,int dx,int dy){
   int dmg=classDamage(t->cls)+(owner>=0?stats[S_DAMAGE]*3:t->level/3);
   int pen=1+(owner>=0?stats[S_PEN]/2:t->level/12);
   int x=t->x+dx*12/norm,y=t->y+dy*12/norm;
-  if(t->cls==C_TWIN||t->cls==C_TRIPLE||t->cls==C_OCTO||t->cls==C_FLANK){
+  if(t->cls==C_TWIN||t->cls==C_TRIPLE||t->cls==C_OCTO||t->cls==C_FLANK||t->cls==C_QUAD||t->cls==C_PENTA||t->cls==C_TRIPLET||t->cls==C_FIGHTER||t->cls==C_BOOSTER){
     addBullet(x,y,vx,vy,owner,t->team,dmg,pen);
-    if(t->cls==C_TWIN||t->cls==C_TRIPLE||t->cls==C_OCTO){
+    if(t->cls==C_TWIN||t->cls==C_TRIPLE||t->cls==C_OCTO||t->cls==C_QUAD||t->cls==C_PENTA||t->cls==C_TRIPLET||t->cls==C_FIGHTER||t->cls==C_BOOSTER){
       addBullet(x+(-vy),y+vx,vx,vy,owner,t->team,dmg,pen);
-      if(t->cls==C_TRIPLE||t->cls==C_OCTO)addBullet(x+vy,y-vx,vx,vy,owner,t->team,dmg,pen);
+      if(t->cls==C_TRIPLE||t->cls==C_OCTO||t->cls==C_PENTA||t->cls==C_TRIPLET||t->cls==C_FIGHTER)addBullet(x+vy,y-vx,vx,vy,owner,t->team,dmg,pen);
+      if(t->cls==C_QUAD||t->cls==C_OCTO||t->cls==C_PENTA){addBullet(x+vx,y+vy,-vy,vx,owner,t->team,dmg,pen);addBullet(x-vx,y-vy,vy,-vx,owner,t->team,dmg,pen);}
+      if(t->cls==C_TRIPLET){addBullet(x-vy*2,y+vx*2,vx,vy,owner,t->team,dmg,pen);addBullet(x+vy*2,y-vx*2,vx,vy,owner,t->team,dmg,pen);}
       if(t->cls==C_OCTO){addBullet(x+vx,y+vy,-vy,vx,owner,t->team,dmg,pen);addBullet(x-vx,y-vy,vy,-vx,owner,t->team,dmg,pen);}
     }
     if(t->cls==C_FLANK)addBullet(x-vx,y-vy,-vx,-vy,owner,t->team,dmg,pen);
-  }else if(t->cls==C_DESTROYER){
+  }else if(t->cls==C_DESTROYER||t->cls==C_ANNIHILATOR){
     addBullet(x,y,vx*2,vy*2,owner,t->team,dmg*2,pen+2);
   }else if(t->cls==C_OVERSEER){
     if(owner>=0)return;
     addBullet(x,y,vx,vy,owner,t->team,dmg/2,pen);
     addBullet(x-vy*3,y+vx*3,vx,vy,owner,t->team,dmg/2,pen);
-  }else addBullet(x,y,vx,vy,owner,t->team,dmg,pen);
+  }else if(t->cls==C_ASSASSIN||t->cls==C_HUNTER){addBullet(x,y,vx*2,vy*2,owner,t->team,dmg+5,pen+1);}
+  else if(t->cls==C_GUNNER){addBullet(x,y,vx,vy,owner,t->team,dmg,pen);addBullet(x-vy*2,y+vx*2,vx,vy,owner,t->team,dmg,pen);}
+  else addBullet(x,y,vx,vy,owner,t->team,dmg,pen);
 }
 static void firePlayer(eadk_keyboard_state_t k){
   int dx=0,dy=0;
@@ -190,7 +218,15 @@ static void firePlayer(eadk_keyboard_state_t k){
   if(down(k,eadk_key_right))dx=1;
   if(down(k,eadk_key_up))dy=-1;
   if(down(k,eadk_key_down))dy=1;
-  if(dx==0&&dy==0){dx=1;dy=0;}
+  if(dx==0&&dy==0){
+    int best=0x7fffffff,tx=player.x+1,ty=player.y;
+    for(int i=0;i<BOT_N;i++)if(bots[i].alive&&hostileTeams(player.team,bots[i].team)){
+      int d=dist2(player.x,player.y,bots[i].x,bots[i].y);
+      if(d<best){best=d;tx=bots[i].x;ty=bots[i].y;}
+    }
+    dx=tx-player.x;dy=ty-player.y;
+    if(best==0x7fffffff){dx=1;dy=0;}
+  }
   static int cooldown=0;if(cooldown>0)cooldown--;
   if((fireAuto||down(k,eadk_key_ok))&&cooldown==0){
     shootTank(&player,0,dx,dy);cooldown=classReload(cls)-stats[S_RELOAD];if(cooldown<2)cooldown=2;
@@ -431,7 +467,8 @@ static void drawPause(void){
 static void drawClass(void){
   rect(0,0,SW,SH,BG);heading("TANK EVOLUTION",82,20,CYAN,BG);
   char b[28];snprintf(b,sizeof(b),"LEVEL %d - CHOOSE",pendingClass);label(b,102,47,WHITE,BG);
-  for(int i=0;i<3;i++){int c=(cls+1+i)%C_COUNT;rect(25,72+i*42,270,33,PANEL);outline(25,72+i*42,270,33,LINE);char n[26];snprintf(n,sizeof(n),"%d  %s",i+1,classNames[c]);label(n,52,83+i*42,CYAN,PANEL);}
+  int choices[3];classChoices(choices);
+  for(int i=0;i<3;i++){int c=choices[i];rect(25,72+i*42,270,33,PANEL);outline(25,72+i*42,270,33,LINE);char n[26];snprintf(n,sizeof(n),"%d  %s",i+1,classNames[c]);label(n,52,83+i*42,CYAN,PANEL);}
   label("PRESS 1, 2 OR 3",105,211,MUTED,BG);
 }
 static void drawOver(void){
@@ -440,7 +477,7 @@ static void drawOver(void){
   snprintf(b,sizeof(b),"LEVEL  %d",level);label(b,127,108,WHITE,BG);
   label("OK : TRY AGAIN",105,162,CYAN,BG);label("BACK : MENU",112,185,MUTED,BG);
 }
-static void chooseClass(int n){cls=(cls+1+n)%C_COUNT;player.cls=cls;if(cls==C_OVERSEER)for(int i=0;i<4;i++){drones[i].x=player.x+(i-1)*12;drones[i].y=player.y+(i%2?12:-12);drones[i].cooldown=5+i*4;}scene=SC_PLAY;}
+static void chooseClass(int n){int choices[3];classChoices(choices);cls=choices[n%3];player.cls=cls;if(cls==C_OVERSEER)for(int i=0;i<4;i++){drones[i].x=player.x+(i-1)*12;drones[i].y=player.y+(i%2?12:-12);drones[i].cooldown=5+i*4;}scene=SC_PLAY;}
 int main(int argc,char*argv[]){
   (void)argc;(void)argv;lastKeys=0;scene=SC_MENU;
   for(;;){
