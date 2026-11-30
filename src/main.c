@@ -51,6 +51,7 @@ typedef struct { int x,y,vx,vy,damage,life,owner,team,active,penetration; } Bull
 typedef struct { int x,y,cooldown; } Drone;
 typedef struct { int x,y,hp,maxhp,active,phase,fire,flash; } Boss;
 typedef struct { int x,y,life,damage,team,active; } Trap;
+typedef struct { int x,y,vx,vy,life,active; Color color; } Particle;
 
 static Tank player, bots[BOT_N];
 static Shape shapes[SHAPE_N];
@@ -58,6 +59,7 @@ static Bullet bullets[BULLET_N];
 static Drone drones[4];
 static Boss boss;
 static Trap traps[TRAP_N];
+static Particle particles[36];
 static int bossKills=0, kills=0, deaths=0, shapesDestroyed=0, shotsFired=0, damageDealt=0, damageTaken=0, matchFrames=0;
 static int scene=SC_MENU, mode=M_FFA, menuMode=0, frameNo=0;
 static int cls=C_BASIC, pendingClass=0, level=1, xp=0, score=0, points=0;
@@ -183,7 +185,7 @@ static void spawnTank(Tank*t,int bot){
   t->maxhp=100+t->level*3+(bot&&mode==M_HARDCORE?70:0);t->hp=t->maxhp;
 }
 static void resetGame(void){
-  memset(bullets,0,sizeof(bullets));memset(drones,0,sizeof(drones));memset(traps,0,sizeof(traps));memset(stats,0,sizeof(stats));memset(&boss,0,sizeof(boss));
+  memset(bullets,0,sizeof(bullets));memset(drones,0,sizeof(drones));memset(traps,0,sizeof(traps));memset(particles,0,sizeof(particles));memset(stats,0,sizeof(stats));memset(&boss,0,sizeof(boss));
   bossKills=kills=deaths=shapesDestroyed=shotsFired=damageDealt=damageTaken=matchFrames=0;
   level=1;xp=score=points=streak=0;maxhp=100;hp=maxhp;invuln=0;cls=C_BASIC;
   spawnTank(&player,0);
@@ -206,6 +208,17 @@ static void addBullet(int x,int y,int vx,int vy,int owner,int team,int dmg,int p
   }
 }
 static void deployTrap(int x,int y,int team);
+static void makeBurst(int x,int y,Color c){
+  for(int n=0;n<12;n++)for(int i=0;i<36;i++)if(!particles[i].active){
+    Particle*p=&particles[i];p->x=x;p->y=y;p->vx=rnd(9)-4;p->vy=rnd(9)-4;p->life=12+rnd(10);p->color=c;p->active=1;break;
+  }
+}
+static void updateParticles(void){
+  for(int i=0;i<36;i++)if(particles[i].active){Particle*p=&particles[i];p->x+=p->vx;p->y+=p->vy;p->vx=p->vx*7/8;p->vy=p->vy*7/8;if(--p->life<=0)p->active=0;}
+}
+static void drawParticles(void){
+  for(int i=0;i<36;i++)if(particles[i].active){int x=particles[i].x-cameraX,y=particles[i].y-cameraY;if(x>=0&&x<SW&&y>=18&&y<218)rect(x-1,y-1,3,3,particles[i].color);}
+}
 static void shootTank(Tank*t,int owner,int dx,int dy){
   int speed=3+stats[S_BULLET_SPEED]/2;
   if(owner<0)speed=3+t->level/8;
@@ -378,7 +391,7 @@ static void updateBullets(void){
     int source=b->owner<0?-b->owner-1:-1;
     bool hit=false;
     if(b->owner==0){
-      if(boss.active&&dist2(b->x,b->y,boss.x,boss.y)<900){boss.hp-=b->damage;b->penetration--;hit=true;if(boss.hp<=0){boss.active=0;bossKills++;giveXP(1200);score+=2500;}}
+      if(boss.active&&dist2(b->x,b->y,boss.x,boss.y)<900){boss.hp-=b->damage;b->penetration--;hit=true;if(boss.hp<=0){makeBurst(boss.x,boss.y,ORANGE);boss.active=0;bossKills++;giveXP(1200);score+=2500;}}
       for(int j=0;j<BOT_N;j++){Tank*t=&bots[j];if(!t->alive||!hostileTeams(b->team,t->team))continue;
         if(dist2(b->x,b->y,t->x,t->y)<190){
           t->hp-=b->damage;if(b->owner==0)damageDealt+=b->damage;b->penetration--;
@@ -453,7 +466,7 @@ static void updateGame(eadk_keyboard_state_t k){
   if(pressed(k,eadk_key_seven))upgrade(6);
   if(pressed(k,eadk_key_eight))upgrade(7);
   if(pressed(k,eadk_key_shift))fireAuto=!fireAuto;
-  firePlayer(k);updateBots();updateDrones();updateTraps();updateBoss();updateShapes();updateBullets();updateContacts();updateDomination();matchFrames++;
+  firePlayer(k);updateBots();updateDrones();updateTraps();updateBoss();updateShapes();updateBullets();updateContacts();updateDomination();updateParticles();matchFrames++;
   if(frameNo%3==0&&mode!=M_SANDBOX){/* passive XP is deliberately slow */}
   frameNo++;
 }
@@ -515,7 +528,7 @@ static void drawArena(void){
   for(int i=0;i<SHAPE_N;i++)drawShape(&shapes[i]);
   for(int i=0;i<BULLET_N;i++)drawBullet(&bullets[i]);
   for(int i=0;i<BOT_N;i++)drawTank(&bots[i],false);
-  drawTank(&player,true);drawDrones();drawMini();drawStats();drawHud();
+  drawTank(&player,true);drawDrones();drawParticles();drawMini();drawStats();drawHud();
 }
 static void drawMenu(void){
   rect(0,0,SW,SH,BG);for(int x=0;x<SW;x+=24)rect(x,0,1,SH,GRID);for(int y=0;y<SH;y+=24)rect(0,y,SW,1,GRID);
