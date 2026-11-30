@@ -366,7 +366,17 @@ static void updateBoss(void){
   if(boss.fire>0)boss.fire--;else{boss.fire=boss.phase==2?13:(boss.phase==1?19:28);int vx=signi(dx)*5,vy=signi(dy)*5;if(boss.phase==2){for(int a=-2;a<=2;a++)addBullet(boss.x,boss.y,vx+a*2,vy-a*2,-(BOT_N+1),3,11,2);}else{for(int a=-1;a<=1;a++)addBullet(boss.x,boss.y,vx+a,vy-a,-(BOT_N+1),3,10,2);}}
   if(dist2(player.x,player.y,boss.x,boss.y)<700)damagePlayer(3);
 }
-static void drawBoss(void){if(!boss.active)return;int x=boss.x-cameraX,y=boss.y-cameraY;if(x<-35||x>SW+35||y<18||y>218)return;rect(x-20,y-20,41,41,ORANGE);outline(x-22,y-22,45,45,YELLOW);rect(x-7,y-7,15,15,RED);bar(x-24,y-29,49,5,boss.hp,boss.maxhp,GREEN);}
+static void drawBoss(void){
+  if(!boss.active)return;
+  int x=boss.x-cameraX,y=boss.y-cameraY;
+  if(x<-40||x>SW+40||y<18||y>218)return;
+  Color glow=boss.phase==2?RED:(boss.phase==1?ORANGE:YELLOW);
+  outline(x-27,y-27,55,55,glow);outline(x-23,y-23,47,47,ORANGE);
+  rect(x-19,y-19,39,39,DARK);rect(x-16,y-16,33,33,ORANGE);
+  rect(x-11,y-11,23,23,RED);rect(x-6,y-6,13,13,WHITE);rect(x-3,y-3,7,7,DARK);
+  rect(x-4,y-25,9,4,YELLOW);rect(x-4,y+21,9,4,YELLOW);
+  bar(x-28,y-34,57,5,boss.hp,boss.maxhp,GREEN);
+}
 static void updateShapes(void){
   for(int i=0;i<SHAPE_N;i++){
     Shape*s=&shapes[i];if(!s->active){if(s->respawn>0)s->respawn--;else spawnShape(i);continue;}
@@ -473,12 +483,20 @@ static void updateGame(eadk_keyboard_state_t k){
 static void drawShape(Shape*s){
   if(!s->active)return;
   int x=s->x-cameraX,y=s->y-cameraY;
-  if(x<-15||x>SW+15||y<18||y>218)return;
+  if(x<-18||x>SW+18||y<18||y>218)return;
   Color c=s->type==SH_ALPHA?CYAN:(s->type==SH_PENTAGON?PURPLE:(s->type==SH_TRIANGLE?RED:YELLOW));
-  if(s->type==SH_SQUARE){rect(x-5,y-5,11,11,c);rect(x-3,y-3,7,7,WHITE);}
-  else if(s->type==SH_TRIANGLE){rect(x-2,y-8,5,16,c);rect(x-6,y+1,13,5,c);rect(x-3,y-4,7,7,WHITE);}
-  else {rect(x-7,y-4,15,9,c);rect(x-4,y-7,9,15,c);rect(x-2,y-2,5,5,WHITE);}
-  if(s->type==SH_ALPHA)outline(x-9,y-9,19,19,CYAN);
+  if(s->type==SH_SQUARE){
+    rect(x-7,y-7,15,15,DARK);rect(x-6,y-6,13,13,c);rect(x-4,y-4,9,9,WHITE);rect(x-3,y-3,7,7,c);
+    rect(x-5,y-9,11,2,c);rect(x-5,y+7,11,2,c);
+  }else if(s->type==SH_TRIANGLE){
+    rect(x-2,y-9,5,3,c);rect(x-4,y-6,9,3,c);rect(x-6,y-3,13,3,c);rect(x-8,y,17,5,c);
+    rect(x-4,y-2,9,5,WHITE);rect(x-3,y-1,7,3,c);
+  }else{
+    rect(x-3,y-9,7,3,c);rect(x-7,y-6,15,4,c);rect(x-9,y-2,19,7,c);rect(x-6,y+5,13,4,c);
+    rect(x-3,y-3,7,8,WHITE);rect(x-2,y-2,5,6,c);
+    if(s->type==SH_ALPHA){outline(x-11,y-11,23,23,CYAN);rect(x-1,y-13,3,3,WHITE);}
+  }
+  if(s->hp<s->maxhp)bar(x-8,y+11,17,2,s->hp,s->maxhp,GREEN);
 }
 static void drawTank(Tank*t,bool me){
   if(!t->alive)return;
