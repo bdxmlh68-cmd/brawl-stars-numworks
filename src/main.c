@@ -14,7 +14,7 @@ const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level")))
 #define SW 320
 #define SH 240
 #define WORLD 1800
-#define BOT_N 10
+#define BOT_N 14
 #define SHAPE_N 56
 #define BULLET_N 88
 #define MAX_LEVEL 45
@@ -133,7 +133,8 @@ static void spawnShape(int i){
 static void spawnTank(Tank*t,int bot){
   t->x=40+rnd(WORLD-80);t->y=40+rnd(WORLD-80);t->vx=t->vy=0;
   t->team=bot?(teamCount()>1?(bot-1)%teamCount():bot%4):0;
-  t->level=bot?1+rnd(19):level;t->score=0;t->alive=1;t->respawn=0;
+  int roll=rnd(100);t->level=bot?(roll<25?1+rnd(6):(roll<85?7+rnd(14):21+rnd(15))):level;
+  t->score=0;t->alive=1;t->respawn=0;
   t->cls=bot?(bot-1)%C_COUNT:cls;t->ai=bot?bot%5:0;t->fire=rnd(30);t->flash=0;
   t->maxhp=100+t->level*3;t->hp=t->maxhp;
 }
